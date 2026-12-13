@@ -17,7 +17,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!stripeKey || !webhookSecret) {
-    return res.status(503).json({ error: "Stripe webhook is not configured" });
+    return res.status(503).json({ error: "Payment webhooks are not configured" });
   }
 
   let event: Stripe.Event;
