@@ -1183,3 +1183,12 @@
     }
   }
 }
+.mg-copy .mg-teach {
+  display:inline-flex;
+  gap:8px;
+  align-items:center;
+  min-height:44px;
+  margin-top:10px;
+  color:#99ffe1;
+  font-weight:900;
+}

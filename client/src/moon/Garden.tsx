@@ -115,6 +115,9 @@ export function GardenIntro({
         >
           Build my rover <ArrowRight size={23} />
         </button>
+        <a href="/teach" className="mg-teach">
+          Teach MathCool <ArrowRight size={18} />
+        </a>
       </div>
     </section>
   );
@@ -375,6 +378,7 @@ function Drive({ seed, reset }: { seed: number; reset: () => void }) {
           <button className="mg-go" onClick={reset}>
             Grow another garden <RotateCcw size={19} />
           </button>
+          <a href="/teach">Teach MathCool <ArrowRight size={18} /></a>
           <a href="/missions/make-ten">
             Explore Make Ten <ArrowRight size={18} />
           </a>

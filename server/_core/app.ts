@@ -1,3 +1,4 @@
+import { registerRoverLab } from "../roverLab.js";
 import { registerGoogleParent } from "./googleParent.js";
 import express from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -14,6 +15,7 @@ export function createApp() {
     res.set("Cache-Control", "private, no-store");
     next();
   });
+  registerRoverLab(app);
   // Stripe verifies the exact raw bytes signed by the sender.
   app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
   app.use(express.json({ limit: "50mb" }));
