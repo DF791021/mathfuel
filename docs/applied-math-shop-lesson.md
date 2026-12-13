@@ -2,7 +2,9 @@
 
 ## Purpose and setup
 
-**A proposed MathFuel classroom simulation:** connect arithmetic, customer choices, meaningful records, and economic reasoning. This blueprint does not describe an implemented checkout or live store. Everything below is fictional. Teachers choose the pace, representations, and stopping point; the same shop can support counting practice or a discussion about evidence.
+**A MathFuel classroom lesson:** connect arithmetic, customer choices, meaningful records, and economic reasoning. The `/shop` activity now provides a fictional saved-round simulation and record inspector; see the [shop records lab](shop-records-lab.md). Everything below is fictional. Teachers choose the pace, representations, and stopping point; the same shop can support counting practice or a discussion about evidence.
+
+The three paper scenarios below use assumed buyer counts and a one-shirt limit. The implemented activity instead uses a versioned set of ten visitor cards, two colours, budgets, and some two-shirt requests. Its outcomes follow its displayed rules and will differ from this paper exercise. It stores rounds, offers, visits, and sale lines; the separate product and feedback records discussed below are later modeling extensions.
 
 Give each scenario ten visitor cards, V01–V10. Count each person once in that scenario. Every visitor sees the stated offer; each buyer purchases at most one shirt. Assume enough suitable stock, no returns, and a **$4 variable cost for each shirt sold**. Treat each row below as a separate imagined situation, not repeated observations of the same customers.
 
@@ -28,7 +30,7 @@ The first two scenarios earn equal revenue, but selling fewer shirts incurs less
 
 ## Separate evidence from explanations
 
-In a future simulation, a recorded offer, purchase, quantity, or unavailable size would be an event. “The price was too high” would be a hypothesis unless a visitor said it; even then, the record establishes what that visitor reported, not a complete causal explanation. No purchase might reflect fit, colour, budget, timing, or an alternative product. Leave unknown reasons unknown.
+In a real observation exercise, a recorded offer, purchase, quantity, or unavailable size would be an event. “The price was too high” would be a hypothesis unless a visitor said it; even then, the record establishes what that visitor reported, not a complete causal explanation. No purchase might reflect fit, colour, budget, timing, or an alternative product. Leave unknown reasons unknown. The implemented shop labels its reasons as outputs of authored model rules, rather than claims about a real person's motives.
 
 OpenStax explains demand as a relationship between prices and quantities, with other influences held constant when examining the law of demand. Our invented table is an arithmetic exercise, not an estimated demand curve. [Demand and markets, §3.1](https://openstax.org/books/principles-microeconomics-3e/pages/3-1-demand-supply-and-equilibrium-in-markets-for-goods-and-services).
 
@@ -63,4 +65,4 @@ Add eight shirts in stock: feasible sales cannot exceed available units, and mis
 
 Add a fictional $20 stall fee. Contributions of $36, $44, and $32 leave $16, $24, and $12 **after that fee, before other omitted expenses**. These are not claims of net profit.
 
-Finish with three prompts: **What does one row mean? Which people are missing from our records? What evidence would help us choose the next experiment?** The proposed next build is a transparent shop simulation where learners vary assumptions and inspect records, with teachers guiding the learning.
+Finish with three prompts: **What does one row mean? Which people are missing from our records? What evidence would help us choose the next experiment?** Use the shop record inspector to trace an actual saved fictional visit to its offer and optional sale line. Teachers can then extend the model to the additional product, feedback, inventory, and fixed-cost questions above.

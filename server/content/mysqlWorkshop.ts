@@ -3,7 +3,7 @@
 export const mysqlWorkshopTutorial = {
   "title": "The MathFuel Workshop",
   "subtitle": "Love what you can make? Discover what makes it work.",
-  "snapshotLabel": "The database examples contain captured fictional lab records. The shop extension uses invented scenarios. Showing an example does not query live accounts.",
+  "snapshotLabel": "These SQL examples are fictional lab records captured on November 21. The shop has a separate signed-in activity where you can inspect your own saved simulation records.",
   "generatedAt": "2026-11-21T13:52:41.233Z",
   "intro": [
     "Math gives us something concrete to understand. Learn to describe its facts clearly, structure records meaningfully, and retrieve an answer someone can use. Then explore how the same thinking can help someone run a small shop.",
@@ -11,19 +11,19 @@ export const mysqlWorkshopTutorial = {
   ],
   "checkpoints": [
     {
-      "label": "MySQL version",
+      "label": "Captured MySQL version",
       "value": "8.4.13"
     },
     {
-      "label": "Migrations applied",
+      "label": "Captured migrations",
       "value": "5"
     },
     {
-      "label": "Application tables",
+      "label": "Captured application tables",
       "value": "23"
     },
     {
-      "label": "Live database checks",
+      "label": "November 21 database checks",
       "value": "12 passed"
     }
   ],
@@ -94,7 +94,7 @@ export const mysqlWorkshopTutorial = {
       "kicker": "Know where you are",
       "summary": "An account, a database, and a spreadsheet are different things.",
       "paragraphs": [
-        "MySQL is the database server. A named database is a collection of tables. A table contains rows and columns. MathFuel uses 23 application tables, plus one table that records applied migrations.",
+        "MySQL is the database server. A named database is a collection of tables. A table contains rows and columns. The November 21 lab snapshot used 23 application tables plus migration tracking. The shop adds four tables for rounds, offers, visits, and sale lines.",
         "The application uses a database service account. A learner signs into MathFuel. A Microsoft sign-in opens Microsoft services such as Excel and OneDrive. Those identities have different jobs.",
         "127.0.0.1 means the computer making the connection. On your laptop it means your laptop; it does not point to this authoring workspace. The lab shown here was created in an isolated development environment."
       ],
@@ -217,7 +217,7 @@ export const mysqlWorkshopTutorial = {
       "kicker": "Structure before records",
       "summary": "A migration is a reviewed set of SQL changes to the database structure.",
       "paragraphs": [
-        "We applied five migrations from the current Drizzle journal. They created the current base tables, added feedback and password storage, created invite/reset tables, and added missionRuns.",
+        "The November 21 snapshot followed five journaled migrations. They created the base tables, added feedback and password storage, created invite/reset tables, and added missionRuns. A later sixth migration adds the shop’s four linked tables.",
         "The repository also contains 25 SQL files from a different history. They are not additional steps for this setup. Running every SQL file would mix conflicting definitions. The journal identifies the intended sequence.",
         "Creating a table does not fill it with content. The two missions generate their own problems. The older general practice area has a separate content-seeding requirement."
       ],
@@ -252,17 +252,18 @@ export const mysqlWorkshopTutorial = {
               1795266829043
             ]
           ],
-          "explanation": "The created_at values are migration ordering markers. Their hashes were also checked against the source files in the live verification.",
+          "explanation": "This captured result predates the shop migration. The created_at values are migration ordering markers; the original five hashes were checked against their source files during the November 21 verification.",
           "capturedAt": "2026-11-21T13:52:41.233Z"
         }
       ],
-      "takeaway": "Find drizzle/meta/_journal.json and count its five entries. Explain why generating a migration and applying a migration are separate actions.",
+      "takeaway": "Find drizzle/meta/_journal.json and compare its current entries with these five captured rows. Which migration came later? Explain why generating a migration and applying it are separate actions.",
       "bullets": [
         "0000: 19 base tables.",
         "0001: feedback table.",
         "0002: password-hash column.",
         "0003: invite and reset tables.",
-        "0004: saved mission runs."
+        "0004: saved mission runs.",
+        "0005: shop rounds, offers, visits, and sale lines, added after this snapshot."
       ]
     },
     {
@@ -504,7 +505,7 @@ export const mysqlWorkshopTutorial = {
     {
       "id": "ten-visitors",
       "title": "Ten visitors. What happens next?",
-      "kicker": "An optional next adventure",
+      "kicker": "Explore your own saved round",
       "summary": "Use arithmetic, meaningful records, and curiosity about people to understand a small T-shirt shop.",
       "paragraphs": [
         "Imagine ten fictional visitors entering your shop. Four buy one T-shirt each. Six leave without buying. We can count what happened, then ask a useful question: what might we change, and what evidence would help us choose?",
@@ -512,7 +513,7 @@ export const mysqlWorkshopTutorial = {
         "Suppose the price is $15 and the variable cost is $4 per shirt sold. Four sales produce $60 in revenue and $16 in variable costs, leaving $44 toward fixed costs and profit. The $44 is contribution, not net profit. Inventory purchases and cash remaining are separate questions.",
         "A sale records a choice, not everything inside a customer’s mind. Someone might need another size, prefer another design, have a different budget, or simply be browsing. Preserve what was observed or said; label your explanations as hypotheses until you have evidence.",
         "The data model matters here. A record for every fictional visit preserves the ten-person denominator. Sale lines record the product, quantity, actual sale price, and cost at that time. Offers and optional feedback preserve what a visitor saw or said. If we record only successful sales, we cannot recover how many people visited without buying.",
-        "This is a proposed classroom simulation using invented outcomes, separate from the captured MySQL lab. It does not run a store or predict how real customers will behave. Teachers can begin with counting and add money, percentages, customer choices, and careful comparisons when learners are ready."
+        "Open the shop activity to choose an offer, welcome ten fictional visitors, and inspect the records saved for your own account. Its versioned cards include budgets, colour preferences, and some two-shirt requests. The displayed rules determine each modeled result; they do not predict real customer behavior. Teachers can begin with counting and add money, percentages, customer choices, and careful comparisons when learners are ready."
       ],
       "bullets": [
         "Scenario A: price $10, six buyers, one shirt each, $4 cost per shirt sold. Revenue: $60. Contribution: $36.",
@@ -522,7 +523,7 @@ export const mysqlWorkshopTutorial = {
         "Ask what you want to improve: units sold, contribution, customer satisfaction, or another clearly defined goal. Then decide what records would let you evaluate it."
       ],
       "examples": [],
-      "takeaway": "Draw ten visit records and four one-shirt sales. Calculate visitors, buyers, units, revenue, and contribution. Then suggest one explanation for a non-purchase and one piece of evidence that could help you check it."
+      "takeaway": "Open the shop and inspect one saved visit. Trace its offer and any sale line, then explain why a nonbuyer still has a visit record. Compare buyers with units sold when a visitor purchases two shirts."
     }
   ]
 };

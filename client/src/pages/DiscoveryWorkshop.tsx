@@ -113,6 +113,7 @@ function WorkshopTutorial({ tutorial, refreshing, onRefresh }: { tutorial: Tutor
           {lesson.replay?.length ? <SystemReplay key={`replay-${lesson.id}`} stages={lesson.replay} /> : null}
           {lesson.models?.length ? <RecordStructureExplorer key={`models-${lesson.id}`} models={lesson.models} /> : null}
           {lesson.examples.length > 0 && <ExampleExplorer key={lesson.id} examples={lesson.examples} />}
+          {lesson.id === "ten-visitors" && <div className="mf-explainer"><Database size={22} aria-hidden="true" /><div><h3>Try it with your own saved records.</h3><p>Choose a T-shirt offer, welcome ten fictional visitors, and trace each visit to its offer and any sale.</p><div className="mf-actions"><Link href="/shop" className="mf-button mf-button-amber">Open the T-shirt shop</Link></div></div></div>}
           <div className="ow-try"><Sparkles size={22} aria-hidden="true" /><div><h3>Try this</h3><p>{lesson.takeaway}</p></div></div>
           <div className="ow-lesson-footer"><button type="button" className="mf-button mf-button-quiet" onClick={() => chooseLesson(lessonIndex - 1)} disabled={lessonIndex === 0}>Previous lesson</button><span>{lessonIndex + 1} / {tutorial.lessons.length}</span><button type="button" className="mf-button mf-button-amber" onClick={() => chooseLesson(lessonIndex === tutorial.lessons.length - 1 ? 0 : lessonIndex + 1)}>{lessonIndex === tutorial.lessons.length - 1 ? "Back to the beginning" : "Next lesson"}</button></div>
         </article>}

@@ -9,6 +9,7 @@ import { aiTutorRouter } from "./routers/aiTutor";
 import { customAuthRouter } from "./routers/customAuth";
 import { missionRouter } from "./routers/mission";
 import { discoveryWorkshopRouter } from "./routers/discoveryWorkshop";
+import { shopRouter } from "./routers/shop";
 
 export const appRouter = router({
   system: systemRouter,
@@ -21,6 +22,7 @@ export const appRouter = router({
   auth: customAuthRouter,
   mission: missionRouter,
   discoveryWorkshop: discoveryWorkshopRouter,
+  shop: shopRouter,
 });
 
 export type AppRouter = typeof appRouter;

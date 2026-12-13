@@ -169,12 +169,12 @@ try {
   assert(tables.every(table => table.engine === "InnoDB"), "All verification tables must use InnoDB transactions.");
   const [migrations] = await control.query<RowDataPacket[]>("SELECT id, hash, created_at FROM __drizzle_migrations ORDER BY created_at");
   const expectedMigrations = readMigrationFiles({ migrationsFolder: path.join(root, "drizzle") });
-  assert.equal(expectedMigrations.length, 5, "This verification expects the reviewed five-migration source journal.");
+  assert.equal(expectedMigrations.length, 6, "This verification expects the reviewed six-migration source journal.");
   assert.deepEqual(migrations.map(row => ({ hash: row.hash, timestamp: Number(row.created_at) })),
     expectedMigrations.map(migration => ({ hash: migration.hash, timestamp: migration.folderMillis })),
     "The database migration hashes/timestamps do not match the reviewed source journal.");
   report.migrations = migrations;
-  pass("real MySQL and the five reviewed migrations are present", { tables });
+  pass("real MySQL and the reviewed migration journal are present", { tables });
 
   const [{ appRouter }, { createContext }, { getDb }, { COOKIE_NAME }] = await Promise.all([
     import("../server/routers"), import("../server/_core/context"), import("../server/db"), import("../shared/const"),

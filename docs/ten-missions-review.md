@@ -43,9 +43,9 @@ These repairs address observed paths around the new learner/parent flow. They do
 
 ## Schema and configuration
 
-`drizzle/0004_ten_mission_runs.sql` adds `missionRuns`; the matching generated snapshot and journal entry are included. The five migrations in `drizzle/meta/_journal.json` were applied successfully to two isolated local databases on Oracle MySQL 8.4.13: `mathfuel_test_airport` and `mathfuel_dev_airport`. No database migration was applied to a production or staging database in this work.
+`drizzle/0004_ten_mission_runs.sql` adds `missionRuns`; the matching generated snapshot and journal entry are included. On November 21, the first five journaled migrations were applied successfully to two isolated local databases on Oracle MySQL 8.4.13: `mathfuel_test_airport` and `mathfuel_dev_airport`. The later shop-records change adds migration `0005_shop_records`; its current verification is documented in [the shop records lab](shop-records-lab.md). No database migration was applied to a production or staging database in this work.
 
-Review the actual database schema and existing Drizzle journal before applying migrations. This repository contains older SQL files outside the current five-entry journal; do not glob or execute all numbered SQL files. The active journal creates 23 tables. On a disposable development database, use the project's installed Drizzle migrator after review:
+Review the actual database schema and existing Drizzle journal before applying migrations. This repository contains older SQL files outside the current six-entry journal; do not glob or execute all numbered SQL files. The current journal creates 27 application tables. On a disposable development database, use the project's installed Drizzle migrator after review:
 
 ```sh
 node_modules/.bin/drizzle-kit migrate
@@ -63,7 +63,7 @@ The existing application still requires `DATABASE_URL`, `JWT_SECRET`, and a none
 
 The original route tests call the actual tRPC routers, middleware, mission engine, and overview code with an explicitly in-memory persistence boundary. They verify both missions produce **4/5 independent, 5/5 first try, and 1 hint** after one hinted problem; the linked parent sees separate results; unlinked and revoked parents are denied; and non-admin direct-ID linking is denied.
 
-The discovery resolver has 14 focused tests covering guest access, all account types, clue normalization, wrong/missing clues and rejection of extra SQL input. A real HTTP check at `2026-11-21T14:00:45.103Z` returned all ten lessons and nine SQL examples for a guest with correct clues, rejected wrong/missing/extra input, verified the no-store header, and confirmed that an anonymous mission read remained unauthorized. The `/workshop` route served the application shell. All nine captured SQL examples matched the actual development database, verified at `2026-11-21T13:57:50.372Z`. The optional T-shirt shop lesson is explicitly an invented classroom extension, separate from those database examples.
+The discovery resolver has 14 focused tests covering guest access, all account types, clue normalization, wrong/missing clues and rejection of extra SQL input. A real HTTP check at `2026-11-21T14:00:45.103Z` returned all ten lessons and nine SQL examples for a guest with correct clues, rejected wrong/missing/extra input, verified the no-store header, and confirmed that an anonymous mission read remained unauthorized. The `/workshop` route served the application shell. All nine captured SQL examples matched the development database as it existed at capture, verified at `2026-11-21T13:57:50.372Z`. Those captures remain explicitly historical. The added `/shop` activity uses its own saved fictional rounds; see [the shop records lab](shop-records-lab.md).
 
 ### Live MySQL verification
 
@@ -99,7 +99,7 @@ A third Make Ten run remains in progress and resumes with its saved hint; it has
 
 The read-only `scripts/export-mysql-lab.ts` exports only two explicitly identified fictional teaching accounts, their relationship and that learner's mission metadata and server-computed summaries. It checks the account roles and the exact synthetic-email naming pattern inside SQL, and excludes email, authentication fields, tokens and raw mission state from its output.
 
-**Verification limits:** the automated live harness covers backend routes and database behavior, and the HTTP example covers the real Express/tRPC/cookie transport. These checks do not establish that a browser rendered or interacted with the learner and parent screens. No production account, main branch or deployment was changed. The clean schema does not enforce a unique parent/student link pair or foreign keys; those broader integrity constraints remain a separate schema decision. Passing these checks is not evidence that `mathfuel.org` is serving this version.
+**Verification limits:** the automated live harness covers backend routes and database behavior, and the HTTP example covers the real Express/tRPC/cookie transport. These checks do not establish that a browser rendered or interacted with the learner and parent screens. No production account, main branch or deployment was changed. The older account/parent/mission tables do not enforce a unique parent/student link pair or foreign keys; those broader integrity constraints remain a separate schema decision. The newer shop tables have their own declared foreign keys. Passing these checks is not evidence that `mathfuel.org` is serving this version.
 
 ## Next release gate
 

@@ -13,7 +13,8 @@
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test:mysql": "tsx scripts/verify-missions-mysql.ts"
+    "test:mysql": "tsx scripts/verify-missions-mysql.ts",
+    "test:mysql:shop": "tsx scripts/verify-shop-mysql.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

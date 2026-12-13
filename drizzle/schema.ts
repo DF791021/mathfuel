@@ -1,4 +1,5 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean, json } from "drizzle-orm/mysql-core";
+import { sql } from "drizzle-orm";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean, json, index, uniqueIndex, foreignKey } from "drizzle-orm/mysql-core";
 
 // ============================================================================
 // CORE USER TABLE
@@ -22,6 +23,70 @@ export const users = mysqlTable("users", {
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
+
+// A fictional shop round belongs to one account. The learner's real account
+// details are never copied into the teaching record inspector.
+export const shopRounds = mysqlTable("shopRounds", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  activeKey: varchar("activeKey", { length: 64 }).unique(),
+  startRequestId: varchar("startRequestId", { length: 36 }).notNull(),
+  modelVersion: int("modelVersion").notNull(),
+  status: mysqlEnum("status", ["in_progress", "completed"]).default("in_progress").notNull(),
+  revision: int("revision").default(0).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  completedAt: timestamp("completedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("shopRounds_owner_request_unique").on(table.ownerId, table.startRequestId),
+  index("shopRounds_owner_created_idx").on(table.ownerId, table.createdAt),
+]);
+
+// Offers are immutable: a new price or colour starts a new round and offer.
+export const shopOffers = mysqlTable("shopOffers", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  roundId: varchar("roundId", { length: 36 }).notNull().unique()
+    .references(() => shopRounds.id, { onDelete: "cascade" }),
+  variant: mysqlEnum("variant", ["blue", "red"]).notNull(),
+  unitPriceCents: int("unitPriceCents").notNull(),
+  unitCostCents: int("unitCostCents").notNull(),
+  startingStock: int("startingStock").notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [uniqueIndex("shopOffers_round_id_unique").on(table.roundId, table.id)]);
+
+// Every admitted visitor has a row, including visitors who do not buy.
+export const shopVisits = mysqlTable("shopVisits", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  roundId: varchar("roundId", { length: 36 }).notNull(),
+  offerId: varchar("offerId", { length: 36 }).notNull(),
+  actionId: varchar("actionId", { length: 36 }).notNull(),
+  visitorNumber: int("visitorNumber").notNull(),
+  budgetCents: int("budgetCents").notNull(),
+  preferredVariant: mysqlEnum("preferredVariant", ["blue", "red", "any"]).notNull(),
+  requestedQuantity: int("requestedQuantity").notNull(),
+  outcome: mysqlEnum("outcome", ["bought", "preference", "budget", "stock"]).notNull(),
+  reason: varchar("reason", { length: 255 }).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("shopVisits_round_number_unique").on(table.roundId, table.visitorNumber),
+  uniqueIndex("shopVisits_round_action_unique").on(table.roundId, table.actionId),
+  uniqueIndex("shopVisits_id_offer_unique").on(table.id, table.offerId),
+  foreignKey({ name: "shopVisits_round_offer_fk", columns: [table.roundId, table.offerId],
+    foreignColumns: [shopOffers.roundId, shopOffers.id] }).onDelete("cascade"),
+]);
+
+// A sale records the price and cost used at that moment, plus its quantity.
+export const shopSaleLines = mysqlTable("shopSaleLines", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  visitId: varchar("visitId", { length: 36 }).notNull().unique(),
+  offerId: varchar("offerId", { length: 36 }).notNull(),
+  quantity: int("quantity").notNull(),
+  unitPriceCents: int("unitPriceCents").notNull(),
+  unitCostCents: int("unitCostCents").notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  foreignKey({ name: "shopSaleLines_visit_offer_fk", columns: [table.visitId, table.offerId],
+    foreignColumns: [shopVisits.id, shopVisits.offerId] }).onDelete("cascade"),
+]);
 
 // ============================================================================
 // MATHFUEL CONTENT: SKILL TREE

@@ -2,7 +2,7 @@
 
 **Goal:** run MathFuel locally, inspect a learner's saved missions with SQL, and bring a small report into Excel.
 
-The authoring lab uses **Oracle MySQL 8.4.13 at `127.0.0.1:3307`**, with `mathfuel_dev_airport` and a separate `mathfuel_test_airport` database. All five current migrations succeeded on both databases. This is a development environment; it does not establish a deployment to MathFuel.org or an installation on your Windows computer.
+The authoring lab uses **Oracle MySQL 8.4.13 at `127.0.0.1:3307`**, with `mathfuel_dev_airport` and a separate `mathfuel_test_airport` database. The original November 21 snapshot followed five migrations; the current journal adds the sixth shop-records migration. This is a development environment; it does not establish a deployment to MathFuel.org or an installation on your Windows computer. See the [shop records lab](shop-records-lab.md) for the added activity and its verification.
 
 ### Verified in the authoring lab on November 21, 2026
 
@@ -36,7 +36,7 @@ Your Microsoft/OneDrive login does not create a MySQL account. Here, `127.0.0.1`
 | `parentStudentLinks` | One recorded parent/learner link | `id`, `parentId`, `studentId`, `relationship` |
 | `missionRuns` | One attempt at a mission | `id`, `studentId`, `missionId`, `status`, `revision`, `state`, `completedAt` |
 
-`parentId` and `studentId` identify rows in `users`. These are relationships implemented by the application: the current schema declares **no database foreign keys**. A column named `studentId` alone does not make MySQL reject a nonexistent student. A declared foreign key would add database enforcement. See [MySQL's foreign-key explanation](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html).
+`parentId` and `studentId` identify rows in `users`. These older account, parent-link, and mission tables implement these relationships in the application without database foreign keys. A column named `studentId` alone does not make MySQL reject a nonexistent student. The newer shop tables declare foreign keys that enforce their round/offer/visit/sale relationships. See [MySQL's foreign-key explanation](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html).
 
 `missionRuns.activeKey` does have a unique constraint. The application uses a value such as `42:make-ten` for an active run and clears it on completion. The saved `state` is JSON containing problems and step progress. Parent-link pairs currently have no unique constraint in the journaled schema; an older repair script adding one is not part of the migration chain.
 
@@ -138,8 +138,9 @@ Check each command succeeds before continuing. Removing the temporary environmen
 3. `0002_amazing_warpath` — `users.passwordHash`.
 4. `0003_cheerful_nicolaos` — `inviteCodes` and `passwordResetTokens`.
 5. `0004_ten_mission_runs` — `missionRuns`.
+6. `0005_shop_records` — `shopRounds`, `shopOffers`, `shopVisits`, and `shopSaleLines`.
 
-This yields 23 application tables, plus Drizzle's migration tracking table. The 25 other SQL files are a legacy history: do not run every file in the folder. `pnpm db:generate` prepares SQL after an intentional schema change; `pnpm db:migrate` applies the journaled migrations. A new local installation needs the latter. Do not run the old `scripts/migrate-*.mjs` repair scripts as an additional initialization sequence.
+This yields 27 application tables, plus Drizzle's migration tracking table. The November 21 workbook and captured workshop results reflect the earlier 23-table snapshot. The 25 other SQL files are a legacy history: do not run every file in the folder. `pnpm db:generate` prepares SQL after an intentional schema change; `pnpm db:migrate` applies the journaled migrations. A new local installation needs the latter. Do not run the old `scripts/migrate-*.mjs` repair scripts as an additional initialization sequence.
 
 ### Start MathFuel
 
@@ -266,7 +267,7 @@ Editing the imported cells does **not** write changes back to MathFuel. Direct d
 
 ## 5. Run the separate MySQL verification
 
-Keep the development database for your manual examples. The automated verifier creates and cleans up fixtures in the **separate test database** and expects the five migrations to be present.
+Keep the development database for your manual examples. The automated verifier creates and cleans up fixtures in the **separate test database** and expects all six current journaled migrations to be present. Use `pnpm test:mysql:shop` with the same guarded test configuration to check the shop's saved records, ownership, retry behavior, and calculations.
 
 In PowerShell, using the helper from section 2:
 

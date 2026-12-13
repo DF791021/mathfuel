@@ -53,9 +53,9 @@ This branch adds Make Ten and Bridge Through Ten at `/missions`, resumable serve
 
 See [the ten-mission review notes](docs/ten-missions-review.md) for schema changes, readiness assumptions, authentication repairs, verification evidence, and the remaining staging checks. This source change does not establish which version is deployed at MathFuel.org.
 
-For a guided local setup, SQL exercises, and bringing saved mission data into Excel, use [the MySQL and Excel lab](docs/mysql-excel-lab.md). It distinguishes the five current migrations from the legacy SQL files and uses separate development and test databases.
+For a guided local setup, SQL exercises, and bringing saved mission data into Excel, use [the MySQL and Excel lab](docs/mysql-excel-lab.md). It distinguishes the six current migrations from the legacy SQL files and uses separate development and test databases.
 
-The optional `/workshop` discovery path uses two learning clues to open ten lessons about the interface, server, meaningful records, SQL, Excel, and applied maths. All database examples are captured fictional lab records. The [T-shirt shop lesson blueprint](docs/applied-math-shop-lesson.md) extends those ideas to counting, revenue, contribution, customer choices, and evidence; the shop is a proposed classroom simulation, not a live store.
+The optional `/workshop` discovery path uses two learning clues to open ten lessons about the interface, server, meaningful records, SQL, Excel, and applied maths. Its SQL examples are explicitly historical fictional lab captures. At `/shop`, a signed-in learner, teacher, or parent can run their own fictional T-shirt shop, inspect saved rounds/offers/visits/sale lines, trace a visit to its purchase, and export the displayed records. The [shop records lab](docs/shop-records-lab.md) explains setup and verification. The [T-shirt shop lesson blueprint](docs/applied-math-shop-lesson.md) supplies the classroom progression and distinguishes the simulation from real customer evidence.
 
 ### Prerequisites
 

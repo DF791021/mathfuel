@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import {
   Flame, Trophy, Play, Target, BarChart3,
-  BookOpen, LogOut, User, Map, Brain, Copy, Check, UserPlus,
+  BookOpen, LogOut, User, Map, Brain, Copy, Check, UserPlus, ShoppingBag,
 } from "lucide-react";
 
 const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663117001051/BAbKuMSfjHaa9ao8qByqEp/mathfuel-logo-V7jjfN52dexxQobYgXDFCk.webp";
@@ -358,6 +358,19 @@ export default function StudentDashboard() {
         </motion.div>
 
         {user?.userType === "student" && <MissionLaunchCards />}
+
+        <Card className="border-amber-200 bg-gradient-to-br from-white to-amber-50">
+          <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <ShoppingBag className="w-7 h-7 text-amber-700 shrink-0 mt-1" aria-hidden="true" />
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Ten visitors. Your shop.</h2>
+                <p className="text-sm text-slate-600 mt-1">Choose an offer, follow each fictional visit, and inspect the records your decisions create.</p>
+              </div>
+            </div>
+            <Button asChild className="whitespace-nowrap bg-slate-900 hover:bg-slate-800 text-white"><Link href="/shop">Explore the shop</Link></Button>
+          </CardContent>
+        </Card>
 
         {/* Stats Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
