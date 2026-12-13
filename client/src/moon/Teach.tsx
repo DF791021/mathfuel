@@ -154,8 +154,14 @@ function Lab({ owner }: { owner: string }) {
         setReceipt(result);
         if (primary) setMain(result);
       }
-    } catch {
-      if (request.current === controller) setError("No live reply. Try again.");
+    } catch (e) {
+      const status =
+        e instanceof Error && /^HTTP [0-9]{3}$/.test(e.message)
+          ? e.message
+          : controller.signal.aborted
+            ? "Request timed out"
+            : "Connection failed";
+      if (request.current === controller) setError(status + ". Try again.");
     } finally {
       clearTimeout(timeout);
       if (request.current === controller) setPending(false);
@@ -464,6 +470,7 @@ function Lab({ owner }: { owner: string }) {
             {error && <p role="alert">{error}</p>}
           </section>
         </div>
+        {main && <Discovery notes={notes} result={main} />}
         {notes.length > 0 && (
           <Market
             notes={notes}
@@ -607,6 +614,79 @@ function Market({
           </>
         )}
       </div>
+    </section>
+  );
+}
+
+function Discovery({ notes, result }: { notes: Note[]; result: Receipt }) {
+  const [audience, show] = useState<"Me" | "Family" | "Class">("Me");
+  const first = notes[0];
+  const proof = notes.find(n => n.stride + n.hops !== n.landing);
+  if (
+    first?.stride !== 2 ||
+    first.hops !== 2 ||
+    !proof ||
+    result.output.candidates.length !== 1
+  )
+    return null;
+  const { stride, hops, landing } = proof;
+  const unseen = [
+    { stride: 3, hops: 4 },
+    { stride: 2, hops: 5 },
+    { stride: 3, hops: 5 },
+    { stride: 3, hops: 6 },
+  ].find(b => !notes.some(n => same(n, b)));
+  return (
+    <section className="tc-panel tc-story">
+      <div className="mg-kicker">
+        <Sparkles size={18} /> My discovery
+      </div>
+      <h2>One more ride changed my robot’s mind.</h2>
+      <div
+        className="tc-switch"
+        role="group"
+        aria-label="Explain my discovery to"
+      >
+        {(["Me", "Family", "Class"] as const).map(a => (
+          <button key={a} aria-pressed={audience === a} onClick={() => show(a)}>
+            {a}
+          </button>
+        ))}
+      </div>
+      <div className="tc-proof">
+        <div>
+          <small>01 · Two possible rules</small>
+          <strong>2 + 2 = 4</strong>
+          <strong>2 × 2 = 4</strong>
+        </div>
+        <div>
+          <small>02 · My test</small>
+          <strong>
+            {hops} hops of {stride}
+          </strong>
+          <strong>{trace(stride, hops).join(" → ")}</strong>
+        </div>
+        <div>
+          <small>03 · What survived?</small>
+          <span>Adding predicts {stride + hops}</span>
+          <strong>
+            {stride} × {hops} = {landing}
+          </strong>
+        </div>
+      </div>
+      <p aria-live="polite">
+        {audience === "Me"
+          ? "My first ride fit both rules. I found a ride where adding gave the wrong landing. Can I find another?"
+          : audience === "Family"
+            ? "Ask me why the first ride tricked MathCool. Then let me show you the decisive ride with toy cars, blocks or footsteps."
+            : unseen
+              ? "Ask the class to predict " +
+                unseen.hops +
+                " hops of " +
+                unseen.stride +
+                ". Have partners draw the jumps and explain why addition of the two inputs fails."
+              : "Ask partners to explain why swapping stride and hops preserves the landing but changes the battery cost."}
+      </p>
     </section>
   );
 }

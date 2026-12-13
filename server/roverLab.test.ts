@@ -3,7 +3,7 @@ import express from "express";
 import { once } from "node:events";
 import { registerRoverLab, experiment } from "./roverLab";
 import { suggest, recall, days30 } from "../client/src/moon/notebook";
-import type { Experiment } from "../shared/roverLab";
+import { labUrl, type Experiment } from "../shared/roverLab";
 const first = { stride: 2, hops: 2, landing: 4 };
 const second = { stride: 2, hops: 3, landing: 6 };
 const input: Experiment = {
@@ -11,7 +11,7 @@ const input: Experiment = {
   challenge: { stride: 3, hops: 3 },
   select: "all",
 };
-async function post(env: string, body: unknown) {
+async function get(env: string, path: string) {
   vi.stubEnv("VERCEL_ENV", env);
   const app = express();
   registerRoverLab(app);
@@ -20,14 +20,7 @@ async function post(env: string, body: unknown) {
     await once(server, "listening");
     const addr = server.address();
     if (!addr || typeof addr === "string") throw Error("no port");
-    const response = await fetch(
-      "http://127.0.0.1:" + addr.port + "/api/mathcool/predict",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }
-    );
+    const response = await fetch("http://127.0.0.1:" + addr.port + path);
     await response.text();
     return response.status;
   } finally {
@@ -69,23 +62,25 @@ describe("MathCool preview", () => {
       }
   });
   it("serves the prediction route only in preview", async () => {
-    expect(await post("preview", input)).toBe(200);
+    expect(await get("preview", labUrl(input))).toBe(200);
     for (const env of ["production", "development", ""])
-      expect(await post(env, input)).toBe(404);
+      expect(await get(env, labUrl(input))).toBe(404);
   });
   it("rejects free text, invalid observations, duplicate runs and large requests", async () => {
+    const url = labUrl(input);
     for (const bad of [
-      { ...input, name: "example" },
-      { ...input, select: "SELECT 1" },
-      { ...input, examples: [] },
-      { ...input, examples: [first, first] },
-      { ...input, examples: [{ ...first, landing: 7 }] },
-      { ...input, challenge: { stride: 1.1, hops: 2 } },
-      { ...input, challenge: { stride: 2, hops: 10 } },
+      url + "&name=example",
+      url.replace("all", "SELECT%201"),
+      url.replace("2x2-4,2x3-6", ""),
+      url.replace("2x3-6", "2x2-4"),
+      url.replace("2x2-4", "2x2-7"),
+      url.replace("3x3", "1.1x2"),
+      url.replace("3x3", "2x10"),
+      url + "&runs=1x2-2",
+      url + "x".repeat(5000),
     ]) {
-      expect(await post("preview", bad)).toBe(400);
+      expect(await get("preview", bad)).toBe(400);
     }
-    expect(await post("preview", { extra: "x".repeat(5000) })).toBe(413);
   });
   it("expires and sanitizes optional device notes, adapts the next test", () => {
     const notes = [{ ...second, assisted: true }];

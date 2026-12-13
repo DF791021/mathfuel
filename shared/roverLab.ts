@@ -24,3 +24,18 @@ export const query = {
   first: "SELECT * FROM runs ORDER BY id LIMIT 1;",
   latest: "SELECT * FROM runs ORDER BY id DESC LIMIT 1;",
 };
+
+// A lab request describes only publicly reproducible rover configurations.
+// Never include the notebook, an account identifier, guesses or hint use here.
+export function labUrl({ examples, challenge, select }: Experiment) {
+  const key = ({ stride, hops }: Build) => stride + "x" + hops;
+  const runs = examples.map(e => key(e) + "-" + e.landing).join(",");
+  return (
+    "/api/mathcool/predict?runs=" +
+    runs +
+    "&test=" +
+    key(challenge) +
+    "&select=" +
+    select
+  );
+}

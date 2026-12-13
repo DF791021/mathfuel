@@ -1,4 +1,4 @@
-import { query } from "@shared/roverLab";
+import { query, labUrl } from "@shared/roverLab";
 import { useRef, useState } from "react";
 import { ArrowRight, KeyRound, X, Database, Braces, Play } from "lucide-react";
 import type {
@@ -8,7 +8,6 @@ import type {
   Selection,
 } from "@shared/roverLab";
 
-export const endpoint = "/api/mathcool/predict";
 export type Receipt = {
   input: Experiment;
   output: Prediction;
@@ -20,10 +19,9 @@ export async function ask(
   signal: AbortSignal
 ): Promise<Receipt> {
   const start = performance.now();
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+  const response = await fetch(labUrl(input), {
+    method: "GET",
+    cache: "no-store",
     signal,
     credentials: "omit",
     referrerPolicy: "no-referrer",
@@ -261,11 +259,16 @@ export function EngineRoom({
                     alone. It uses no chatbot.
                   </p>
                   <p>
-                    Only the experiment goes in this request body. No names,
-                    learner scores or passwords. The browser omits cookies on
-                    this call.
+                    The URL carries only the experiment. No names, learner
+                    scores or passwords. The browser omits cookies on this call.
                   </p>
-                  <h3>Sent · POST {endpoint}</h3>
+                  <h3>Sent · GET</h3>
+                  <pre>{labUrl(receipt.input)}</pre>
+                  <p>
+                    Each run gives the steps per hop, hop count and landing. For
+                    example, 2x3-6 means three hops of two landed on six.
+                  </p>
+                  <h3>Unpacked question</h3>
                   <pre>{JSON.stringify(receipt.input, null, 2)}</pre>
                   <h3>
                     Received · HTTP {receipt.status} · {receipt.elapsed} ms

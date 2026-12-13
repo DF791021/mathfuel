@@ -103,23 +103,39 @@ export async function experiment({
 
 export function registerRoverLab(app: express.Express) {
   if (process.env.VERCEL_ENV !== "preview") return;
-  app.post(
-    "/api/mathcool/predict",
-    express.json({ limit: "4kb", inflate: false }),
-    async (req: express.Request, res: express.Response) => {
-      const data = input.safeParse(req.body);
-      if (!data.success)
-        return void res.status(400).json({ error: "Invalid rover experiment" });
-      try {
-        res.json(await experiment(data.data));
-      } catch {
-        res.status(503).json({ error: "Lab unavailable" });
-      }
-    },
-    ((err, _req, res, _next) => {
-      res
-        .status(err.status === 413 ? 413 : 400)
-        .json({ error: "Invalid experiment body" });
-    }) as express.ErrorRequestHandler
-  );
+  // A read-only, reproducible experiment. Validate the whole query before
+  // creating a database. No arbitrary SQL or caller-defined column names.
+  app.get("/api/mathcool/predict", async (req, res) => {
+    const fields = z
+      .strictObject({
+        runs: z
+          .string()
+          .max(130)
+          .regex(/^[1-3]x[1-6]-[1-9][0-9]?(,[1-3]x[1-6]-[1-9][0-9]?){0,17}$/),
+        test: z.string().regex(/^[1-3]x[1-6]$/),
+        select: z.enum(["all", "first", "latest"]),
+      })
+      .safeParse(req.query);
+    if (!fields.success)
+      return void res.status(400).json({ error: "Invalid run format" });
+    const build = (key: string) => ({
+      stride: Number(key[0]),
+      hops: Number(key[2]),
+    });
+    const { runs, test, select } = fields.data;
+    const data = input.safeParse({
+      examples: runs
+        .split(",")
+        .map(key => ({ ...build(key), landing: Number(key.slice(4)) })),
+      challenge: build(test),
+      select,
+    });
+    if (!data.success)
+      return void res.status(400).json({ error: "Invalid rover experiment" });
+    try {
+      res.json(await experiment(data.data));
+    } catch {
+      res.status(503).json({ error: "Lab unavailable" });
+    }
+  });
 }
