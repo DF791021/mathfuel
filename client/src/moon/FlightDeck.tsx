@@ -1,3 +1,4 @@
+import { StarTrail } from "./StarTrail";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -190,6 +191,7 @@ export function FlightDeck({
       >
         <div className="ex-track">
           <div className="ex-buggy" style={{ left: (mark * 100) / max + "%" }}>
+            {done && !teacher && <StarTrail />}
             <div className={moving && mark ? "ex-hop" : ""} key={mark}>
               <Rover stride={stride} seed={round} />
             </div>

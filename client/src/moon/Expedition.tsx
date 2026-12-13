@@ -1,3 +1,4 @@
+import { StarTrail } from "./StarTrail";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -190,10 +191,11 @@ export default function Expedition() {
           <div className="ex-backdrop">
             <img
               src="/moon/liftoff.webp"
-              alt="A young explorer drives a lunar rover with MathCool riding beside her."
+              alt="A young explorer launches her rover off a glowing ridge in a spray of stars with MathCool beside her."
               fetchPriority="high"
               className="ex-art"
             />
+            {audience === "kids" && <StarTrail big />}
             <button
               className="ex-pilot"
               aria-label="Meet MathCool"

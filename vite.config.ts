@@ -25,6 +25,7 @@ export default defineConfig({
     <meta property="og:image:alt" content="A young explorer drives a rover with MathCool riding beside her." />`
           : "";
         return html
+          .replace('<meta name="author" content="MathFuel" />', '<meta name="author" content="DBB Capital Ventures LLC" />')
           .replaceAll("MathFuel - Adaptive Math Practice for Young Learners", title)
           .replace(/(<meta (?:name="(?:twitter:)?description"|property="og:description") content=")[^"]*"/g, `$1${summary}"`)
           .replace("</head>", tags + "</head>");

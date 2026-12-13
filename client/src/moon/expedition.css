@@ -498,7 +498,7 @@
   border-top: 1px solid #ffffff26;
   gap: 25px;
   color: #c2cbea;
-  padding: 24px 0 38px;
+  padding: 24px 0 10px;
   font-size: 15px;
   flex-wrap: wrap;
 }
@@ -1182,5 +1182,77 @@
 @media (max-width: 720px) {
   .ex-page[data-group="kids"] .ex-intro h1 {
     margin: 11px 0 21px;
+  }
+}
+.ex-spray {
+  position: absolute;
+  pointer-events: none;
+  left: 33%;
+  top: 71%;
+  width: 0;
+  height: 0;
+  z-index: 1;
+}
+.ex-spray.ex-trail {
+  left: 50%;
+  top: 81%;
+}
+.ex-spray i {
+  position: absolute;
+  opacity: 0;
+  line-height: 1;
+  font-style: normal;
+  font-weight: 1000;
+  text-shadow: 0 0 9px currentColor;
+}
+@media (min-width: 721px) {
+  .ex-hero:before {
+    background: linear-gradient(
+      90deg,
+      #050e2a7a 0%,
+      #061132d4 22%,
+      #081339bf 32%,
+      #07143a59 40%,
+      transparent 50%
+    );
+  }
+  .ex-hero:after {
+    background: linear-gradient(
+      to bottom,
+      #070f2922,
+      transparent 12%,
+      transparent 82%,
+      var(--bg)
+    );
+  }
+  .ex-intro p {
+    max-width: min(38%, 416px);
+    text-shadow: 0 1px 7px #030519;
+  }
+  .ex-intro .ex-quiet,
+  .ex-intro small {
+    text-shadow:
+      0 2px 6px #050721,
+      0 1px 4px #050721;
+  }
+  .ex-intro small {
+    color: #e4eaff;
+  }
+}
+@media (min-width: 721px) and (max-width: 1060px) {
+  .ex-hero:before {
+    background: linear-gradient(
+      90deg,
+      #060f2df5 0%,
+      #051235de 30%,
+      #0913336e 44%,
+      transparent 59%
+    );
+  }
+  .ex-intro p {
+    max-width: 43%;
+  }
+  .ex-intro .ex-quiet {
+    background: #0b1739a6;
   }
 }

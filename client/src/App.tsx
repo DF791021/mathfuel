@@ -61,6 +61,12 @@ function App() {
         <TooltipProvider>
           <Toaster richColors position="top-center" />
           <Router />
+          {import.meta.env.MF_ROVER_PREVIEW && (
+            <div className="mf-owner">
+              <span>MathFuel is owned by <strong>DBB Capital Ventures LLC</strong>.</span>{" "}
+              <span>© {new Date().getFullYear()}. All rights reserved.</span>
+            </div>
+          )}
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>
