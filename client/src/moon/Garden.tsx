@@ -396,7 +396,7 @@ function Drive({ seed, reset }: { seed: number; reset: () => void }) {
               </>
             ) : (
               <>
-                Park on <em>{goal}</em> to plant a {seeds[(seed + stage) % 3]}.
+                Bring {seeds[(seed + stage) % 3]} to flag <em>{goal}</em>.
               </>
             )}
           </h1>
@@ -528,7 +528,7 @@ function Drive({ seed, reset }: { seed: number; reset: () => void }) {
                 </button>
               ))}
             </div>
-            <small>How far is one hop?</small>
+            <small>Each wheel sets the hop size.</small>
           </fieldset>
           <fieldset disabled={locked}>
             <legend>2. Set power</legend>
