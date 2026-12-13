@@ -1,3 +1,4 @@
+import { GoogleParentEntry } from "@/components/GoogleParentEntry";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -76,6 +77,7 @@ export default function ParentDashboard() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-4 sm:py-6 space-y-4 sm:space-y-6 safe-bottom">
+        {user?.userType === "parent" && user.role === "user" && <GoogleParentEntry link />}
         {childrenLoading ? (
           <div className="space-y-3 sm:space-y-4">
             <Skeleton className="h-24 sm:h-32" />

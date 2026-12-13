@@ -43,6 +43,13 @@
       "when": 1795588478893,
       "tag": "0005_shop_records",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797158858667,
+      "tag": "0006_google_parent_identity",
+      "breakpoints": true
     }
   ]
 }

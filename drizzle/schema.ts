@@ -544,3 +544,10 @@ export const permissions = mysqlTable("permissions", {
 
 export type Permission = typeof permissions.$inferSelect;
 export type InsertPermission = typeof permissions.$inferInsert;
+
+// Associate a verified Google subject with one existing parent. No OAuth tokens are stored.
+export const googleParentIdentities = mysqlTable("googleParentIdentities", {
+  userId: int("userId").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  subjectHash: varchar("subjectHash", { length: 64 }).notNull().unique(),
+  linkedAt: timestamp("linkedAt").defaultNow().notNull(),
+});

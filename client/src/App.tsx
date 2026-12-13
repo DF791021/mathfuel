@@ -8,6 +8,7 @@ import { Toaster } from "sonner";
 
 // Lazy load pages
 const Home = React.lazy(() => import("./pages/Home"));
+const GoogleParent = React.lazy(() => import("./pages/GoogleParent"));
 const Login = React.lazy(() => import("./pages/Login"));
 const Signup = React.lazy(() => import("./pages/Signup"));
 const StudentDashboard = React.lazy(() => import("./pages/StudentDashboard"));
@@ -25,6 +26,7 @@ function Router() {
     <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>}>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/google-parent" component={GoogleParent} />
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Signup} />
         <Route path="/forgot-password" component={ForgotPassword} />
