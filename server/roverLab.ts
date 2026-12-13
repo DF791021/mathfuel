@@ -1,5 +1,5 @@
 import { query } from "../shared/roverLab.js";
-import express from "express";
+import type express from "express";
 import { z } from "zod";
 import type { Build, Prediction, Experiment } from "../shared/roverLab.js";
 
@@ -103,9 +103,9 @@ export async function experiment({
 
 export function registerRoverLab(app: express.Express) {
   if (process.env.VERCEL_ENV !== "preview") return;
-  // A read-only, reproducible experiment. Validate the whole query before
+  // A read-only, reproducible experiment. Validate only named path parameters before
   // creating a database. No arbitrary SQL or caller-defined column names.
-  app.get("/api/mathcool/predict", async (req, res) => {
+  app.get("/api/mathcool/predict/:runs/:test/:select", async (req, res) => {
     const fields = z
       .strictObject({
         runs: z
@@ -115,7 +115,7 @@ export function registerRoverLab(app: express.Express) {
         test: z.string().regex(/^[1-3]x[1-6]$/),
         select: z.enum(["all", "first", "latest"]),
       })
-      .safeParse(req.query);
+      .safeParse(req.params);
     if (!fields.success)
       return void res.status(400).json({ error: "Invalid run format" });
     const build = (key: string) => ({

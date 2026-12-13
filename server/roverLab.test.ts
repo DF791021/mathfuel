@@ -63,6 +63,9 @@ describe("MathCool preview", () => {
   });
   it("serves the prediction route only in preview", async () => {
     expect(await get("preview", labUrl(input))).toBe(200);
+    expect(
+      await get("preview", labUrl(input) + "?path=mathcool%2Fpredict")
+    ).toBe(200);
     for (const env of ["production", "development", ""])
       expect(await get(env, labUrl(input))).toBe(404);
   });
@@ -71,7 +74,7 @@ describe("MathCool preview", () => {
     for (const bad of [
       url + "&name=example",
       url.replace("all", "SELECT%201"),
-      url.replace("2x2-4,2x3-6", ""),
+      url.replace("2x2-4,2x3-6", "none"),
       url.replace("2x3-6", "2x2-4"),
       url.replace("2x2-4", "2x2-7"),
       url.replace("3x3", "1.1x2"),

@@ -25,9 +25,11 @@ export async function ask(
     signal,
     credentials: "omit",
     referrerPolicy: "no-referrer",
-    redirect: "error",
+    mode: "same-origin",
   });
   if (!response.ok) throw Error("HTTP " + response.status);
+  if (!response.headers.get("content-type")?.includes("application/json"))
+    throw Error("Expected JSON");
   const output: Prediction = await response.json();
   return {
     input,

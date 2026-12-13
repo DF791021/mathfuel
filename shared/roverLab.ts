@@ -30,12 +30,5 @@ export const query = {
 export function labUrl({ examples, challenge, select }: Experiment) {
   const key = ({ stride, hops }: Build) => stride + "x" + hops;
   const runs = examples.map(e => key(e) + "-" + e.landing).join(",");
-  return (
-    "/api/mathcool/predict?runs=" +
-    runs +
-    "&test=" +
-    key(challenge) +
-    "&select=" +
-    select
-  );
+  return "/api/mathcool/predict/" + runs + "/" + key(challenge) + "/" + select;
 }

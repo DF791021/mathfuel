@@ -156,7 +156,7 @@ function Lab({ owner }: { owner: string }) {
       }
     } catch (e) {
       const status =
-        e instanceof Error && /^HTTP [0-9]{3}$/.test(e.message)
+        e instanceof Error && /^(HTTP [0-9]{3}|Expected JSON)$/.test(e.message)
           ? e.message
           : controller.signal.aborted
             ? "Request timed out"
