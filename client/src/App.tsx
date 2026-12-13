@@ -9,6 +9,7 @@ import { Toaster } from "sonner";
 // Lazy load pages
 const Home = React.lazy(() => import("./pages/Home"));
 const GoogleParent = React.lazy(() => import("./pages/GoogleParent"));
+const Garden = React.lazy(() => import("./moon/Garden"));
 const Login = React.lazy(() => import("./pages/Login"));
 const Signup = React.lazy(() => import("./pages/Signup"));
 const StudentDashboard = React.lazy(() => import("./pages/StudentDashboard"));
@@ -27,6 +28,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/google-parent" component={GoogleParent} />
+        {import.meta.env.MF_ROVER_PREVIEW && <Route path="/moon-garden" component={Garden} />}
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Signup} />
         <Route path="/forgot-password" component={ForgotPassword} />

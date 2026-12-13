@@ -1,3 +1,4 @@
+import { ChildHome } from "../moon/Garden";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -305,6 +306,66 @@ export default function StudentDashboard() {
     );
   }
 
+  const progress = <>
+        {/* Stats Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
+          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={1}>
+            <StreakDisplay
+              streak={dashboard?.streak?.currentStreak ?? 0}
+              longest={dashboard?.streak?.longestStreak ?? 0}
+            />
+          </motion.div>
+          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={2}>
+            <MasteryOverview mastery={dashboard?.mastery ?? { totalSkills: 0, mastered: 0, practicing: 0, overallAccuracy: 0 }} />
+          </motion.div>
+        </div>
+
+        {/* Badges + Sessions */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
+          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={3}>
+            <BadgeShowcase badges={dashboard?.badges ?? []} />
+          </motion.div>
+          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={4}>
+            <RecentSessions sessions={dashboard?.recentSessions ?? []} />
+          </motion.div>
+        </div>
+
+        {/* Invite Code for Parents */}
+        <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={5}>
+          <InviteCodeCard />
+        </motion.div>
+
+        {/* Quick Links */}
+        <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={6}>
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            {[
+              { href: "/practice", icon: Brain, label: "Practice", color: "bg-primary/10 text-primary" },
+              { href: "/skills", icon: Map, label: "Skill Map", color: "bg-green-100 text-green-700" },
+              { href: "/practice?type=review", icon: BookOpen, label: "Review", color: "bg-purple-100 text-purple-700" },
+              { href: "/parent", icon: BarChart3, label: "Progress", color: "bg-orange-100 text-orange-700" },
+            ].map((item) => (
+              <Link key={item.href} href={item.href}>
+                <Card className="hover:shadow-md transition-shadow cursor-pointer group">
+                  <CardContent className="p-2.5 sm:p-4 flex flex-col items-center gap-1.5 sm:gap-2 text-center">
+                    <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center ${item.color} group-hover:scale-110 transition-transform`}>
+                      <item.icon className="w-4 h-4 sm:w-6 sm:h-6" />
+                    </div>
+                    <span className="text-[10px] sm:text-sm font-medium leading-tight">{item.label}</span>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </motion.div>
+        <div className="pt-3 text-center"><WorkshopEntrance /></div>
+  </>;
+  if (import.meta.env.MF_ROVER_PREVIEW && user?.userType === "student") {
+    return <ChildHome name={user.name?.split(" ")[0] || "explorer"} logout={() => void logout()}>
+      <MissionLaunchCards />
+      {progress}
+    </ChildHome>;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       {/* Top Nav — compact on mobile */}
@@ -372,57 +433,7 @@ export default function StudentDashboard() {
           </CardContent>
         </Card>
 
-        {/* Stats Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
-          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={1}>
-            <StreakDisplay
-              streak={dashboard?.streak?.currentStreak ?? 0}
-              longest={dashboard?.streak?.longestStreak ?? 0}
-            />
-          </motion.div>
-          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={2}>
-            <MasteryOverview mastery={dashboard?.mastery ?? { totalSkills: 0, mastered: 0, practicing: 0, overallAccuracy: 0 }} />
-          </motion.div>
-        </div>
-
-        {/* Badges + Sessions */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
-          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={3}>
-            <BadgeShowcase badges={dashboard?.badges ?? []} />
-          </motion.div>
-          <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={4}>
-            <RecentSessions sessions={dashboard?.recentSessions ?? []} />
-          </motion.div>
-        </div>
-
-        {/* Invite Code for Parents */}
-        <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={5}>
-          <InviteCodeCard />
-        </motion.div>
-
-        {/* Quick Links */}
-        <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={6}>
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            {[
-              { href: "/practice", icon: Brain, label: "Practice", color: "bg-primary/10 text-primary" },
-              { href: "/skills", icon: Map, label: "Skill Map", color: "bg-green-100 text-green-700" },
-              { href: "/practice?type=review", icon: BookOpen, label: "Review", color: "bg-purple-100 text-purple-700" },
-              { href: "/parent", icon: BarChart3, label: "Progress", color: "bg-orange-100 text-orange-700" },
-            ].map((item) => (
-              <Link key={item.href} href={item.href}>
-                <Card className="hover:shadow-md transition-shadow cursor-pointer group">
-                  <CardContent className="p-2.5 sm:p-4 flex flex-col items-center gap-1.5 sm:gap-2 text-center">
-                    <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center ${item.color} group-hover:scale-110 transition-transform`}>
-                      <item.icon className="w-4 h-4 sm:w-6 sm:h-6" />
-                    </div>
-                    <span className="text-[10px] sm:text-sm font-medium leading-tight">{item.label}</span>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </motion.div>
-        <div className="pt-3 text-center"><WorkshopEntrance /></div>
+        {progress}
       </main>
     </div>
   );

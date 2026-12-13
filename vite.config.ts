@@ -10,6 +10,7 @@ import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime()];
 
 export default defineConfig({
+  define: { "import.meta.env.MF_ROVER_PREVIEW": JSON.stringify(process.env.VERCEL_ENV === "preview") },
   plugins: [
     ...plugins,
     // An unconfigured relative tracker URL resolves to a lesson's HTML on preview.
