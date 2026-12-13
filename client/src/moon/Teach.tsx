@@ -156,11 +156,18 @@ function Lab({ owner }: { owner: string }) {
       }
     } catch (e) {
       const status =
-        e instanceof Error && /^(HTTP [0-9]{3}|Expected JSON)$/.test(e.message)
+        e instanceof Error &&
+        /^(HTTP [0-9]{3}|Expected JSON|Unreadable JSON|Unexpected result)$/.test(
+          e.message
+        )
           ? e.message
           : controller.signal.aborted
             ? "Request timed out"
-            : "Connection failed";
+            : e instanceof TypeError
+              ? "Network request failed"
+              : e instanceof DOMException
+                ? "Browser request interrupted"
+                : "Connection failed";
       if (request.current === controller) setError(status + ". Try again.");
     } finally {
       clearTimeout(timeout);
@@ -247,6 +254,7 @@ function Lab({ owner }: { owner: string }) {
             Math<b>Fuel</b>
           </strong>
           <EngineRoom
+            examples={notes}
             count={notes.length}
             receipt={receipt}
             target={target}

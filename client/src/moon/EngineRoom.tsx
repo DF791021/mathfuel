@@ -19,18 +19,24 @@ export async function ask(
   signal: AbortSignal
 ): Promise<Receipt> {
   const start = performance.now();
-  const response = await fetch(labUrl(input), {
-    method: "GET",
-    cache: "no-store",
-    signal,
+  const url = new URL(labUrl(input), window.location.origin);
+  const request = new Request(url, {
     credentials: "omit",
-    referrerPolicy: "no-referrer",
-    mode: "same-origin",
+    signal,
+    headers: { Accept: "application/json" },
   });
+  const response = await window.fetch(request);
   if (!response.ok) throw Error("HTTP " + response.status);
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw Error("Expected JSON");
-  const output: Prediction = await response.json();
+  const output: Prediction = await response.json().catch(() => {
+    throw Error("Unreadable JSON");
+  });
+  if (
+    !Array.isArray(output?.database?.rows) ||
+    !Array.isArray(output.candidates)
+  )
+    throw Error("Unexpected result");
   return {
     input,
     output,
@@ -51,6 +57,7 @@ type Props = {
   target: Build;
   run: (target: Build, select: Selection) => void;
   count: number;
+  examples: Experiment["examples"];
 };
 export function EngineRoom({
   receipt,
@@ -59,6 +66,7 @@ export function EngineRoom({
   target,
   run,
   count,
+  examples,
 }: Props) {
   const door = useRef<HTMLDialogElement>(null);
   const [choice, pick] = useState<Selection>("all");
@@ -172,6 +180,16 @@ export function EngineRoom({
                     : "Send request"}
               </button>
             </div>
+            {error && (
+              <a
+                className="tc-link"
+                href={labUrl({ examples, challenge: test, select: choice })}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View the API result in a new tab <ArrowRight size={17} />
+              </a>
+            )}
             <div aria-live="polite">
               {error ||
                 (pending
