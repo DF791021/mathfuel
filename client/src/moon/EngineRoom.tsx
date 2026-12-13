@@ -21,7 +21,8 @@ export async function ask(
   const start = performance.now();
   const url = new URL(labUrl(input), window.location.origin);
   const request = new Request(url, {
-    credentials: "omit",
+    credentials: "same-origin",
+    mode: "same-origin",
     signal,
     headers: { Accept: "application/json" },
   });
@@ -279,8 +280,10 @@ export function EngineRoom({
                     alone. It uses no chatbot.
                   </p>
                   <p>
-                    The URL carries only the experiment. No names, learner
-                    scores or passwords. The browser omits cookies on this call.
+                    The URL carries only the experiment. The browser can send
+                    cookies to this MathFuel site so the preview opens. The
+                    rule learner uses only the rover numbers. Cookies and
+                    headers stay out of this view.
                   </p>
                   <h3>Sent · GET</h3>
                   <pre>{labUrl(receipt.input)}</pre>
