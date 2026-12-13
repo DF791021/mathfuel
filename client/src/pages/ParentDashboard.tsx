@@ -1,6 +1,9 @@
+import { GoogleParentEntry } from "@/components/GoogleParentEntry";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { ParentMissionProgress } from "@/components/MissionProgress";
+import { WorkshopEntrance } from "@/components/WorkshopEntrance";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,6 +77,7 @@ export default function ParentDashboard() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-4 sm:py-6 space-y-4 sm:space-y-6 safe-bottom">
+        {user?.userType === "parent" && user.role === "user" && <GoogleParentEntry link />}
         {childrenLoading ? (
           <div className="space-y-3 sm:space-y-4">
             <Skeleton className="h-24 sm:h-32" />
@@ -109,6 +113,7 @@ export default function ParentDashboard() {
         )}
 
         {(!children || children.length === 0) && <SelfProgressView />}
+        <div className="pt-3 text-center"><WorkshopEntrance /></div>
       </main>
     </div>
   );
@@ -294,6 +299,8 @@ function ChildOverview({ child, progress, isLoading }: { child: any; progress: a
           <StatCard icon={<Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-500" />} label="Best Streak" value={`${child.longestStreak} days`} color="bg-yellow-50 border-yellow-200" />
         </div>
       </motion.div>
+
+      <ParentMissionProgress key={child.id} childId={child.id} />
 
       {/* Detailed Progress */}
       {isLoading ? (

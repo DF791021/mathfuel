@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, CheckCircle2, XCircle, Lightbulb, ChevronRight,
-  Play, Trophy, Sparkles, Clock, Zap, RotateCcw, Home, Bot,
+  Play, Trophy, Clock, Zap, RotateCcw, Home, Bot,
   ThumbsUp, ThumbsDown,
 } from "lucide-react";
 import HintSystem from "@/components/HintSystem";
@@ -277,13 +277,13 @@ function SetupScreen({ onStart, isLoading, skillId }: { onStart: () => void; isL
         </motion.div>
         <h1 className="!text-2xl sm:!text-3xl font-bold mb-2">Ready to Practice?</h1>
         <p className="text-sm sm:text-base text-muted-foreground max-w-md mx-auto px-2">
-          You'll solve {PROBLEMS_PER_SESSION} problems. MathBuddy is here to help when you're stuck!
+          You'll solve {PROBLEMS_PER_SESSION} problems. MathCool is here to help when you're stuck!
         </p>
       </div>
 
       <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-muted-foreground">
         <Bot className="w-4 h-4 text-primary" />
-        <span>AI tutor — personalized hints & explanations</span>
+        <span>MathCool · Hints and explanations</span>
       </div>
 
       {skillId && (
@@ -299,7 +299,7 @@ function SetupScreen({ onStart, isLoading, skillId }: { onStart: () => void; isL
         </div>
         <div className="p-2.5 sm:p-3 rounded-lg bg-muted/50">
           <Lightbulb className="w-5 h-5 sm:w-6 sm:h-6 mx-auto text-yellow-500" />
-          <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">AI Hints</p>
+          <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">Hints</p>
         </div>
         <div className="p-2.5 sm:p-3 rounded-lg bg-muted/50">
           <Clock className="w-5 h-5 sm:w-6 sm:h-6 mx-auto text-blue-500" />
@@ -501,17 +501,12 @@ function FeedbackScreen({ feedback, problem, answer, onNext, isLast, aiExplanati
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 mb-1">
-                <p className="text-xs sm:text-sm font-medium text-blue-800">MathBuddy says:</p>
-                {aiExplanation && (
-                  <Badge variant="secondary" className="text-[8px] sm:text-[10px] py-0 px-1 sm:px-1.5 bg-blue-100 text-blue-600 border-blue-200">
-                    <Sparkles className="w-2 h-2 sm:w-2.5 sm:h-2.5 mr-0.5" />AI
-                  </Badge>
-                )}
+                <p className="text-xs sm:text-sm font-medium text-blue-800">MathCool</p>
               </div>
               {isLoadingExplanation ? (
                 <div className="flex items-center gap-2 text-xs sm:text-sm text-blue-600">
                   <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-500" />
-                  <span>MathBuddy is thinking...</span>
+                  <span>Getting your explanation…</span>
                 </div>
               ) : (
                 <>
@@ -615,12 +610,7 @@ function CompleteScreen({ results, aiSummary, summaryRating, onRateSummary, onPl
               </div>
               <div className="text-left min-w-0">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <p className="text-[10px] sm:text-xs font-medium text-primary">MathBuddy</p>
-                  {aiSummary && (
-                    <Badge variant="secondary" className="text-[8px] sm:text-[10px] py-0 px-1 sm:px-1.5">
-                      <Sparkles className="w-2 h-2 sm:w-2.5 sm:h-2.5 mr-0.5" />AI
-                    </Badge>
-                  )}
+                  <p className="text-[10px] sm:text-xs font-medium text-primary">MathCool</p>
                 </div>
                 <p className="text-xs sm:text-sm leading-relaxed">{displaySummary}</p>
                 <div className="mt-1.5 sm:mt-2 flex items-center gap-2">

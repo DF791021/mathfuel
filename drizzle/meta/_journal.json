@@ -29,6 +29,27 @@
       "when": 1774127171048,
       "tag": "0003_cheerful_nicolaos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1795266829043,
+      "tag": "0004_ten_mission_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1795588478893,
+      "tag": "0005_shop_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797158858667,
+      "tag": "0006_google_parent_identity",
+      "breakpoints": true
     }
   ]
 }

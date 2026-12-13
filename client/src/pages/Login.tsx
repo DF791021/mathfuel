@@ -1,3 +1,4 @@
+import { GoogleParentEntry } from "@/components/GoogleParentEntry";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
@@ -179,6 +180,7 @@ export default function Login() {
                   )}
                 </Button>
               </form>
+              <GoogleParentEntry link={false} />
             </CardContent>
           </Card>
 

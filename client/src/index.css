@@ -235,3 +235,29 @@
     }
   }
 }
+
+.mf-owner {
+  padding: 20px 18px max(24px, env(safe-area-inset-bottom));
+  font: 600 14px/1.7 Nunito, system-ui, sans-serif;
+  text-align: center;
+  background: #f0f5ff;
+  color: #435278;
+}
+.mf-owner span:last-child {
+  white-space: nowrap;
+}
+.ex-page + .mf-owner {
+  color: #becbef;
+  background: #070f29;
+}
+.ex-page + .mf-owner strong {
+  color: #fff;
+}
+@media print {
+  .mf-owner, .ex-page + .mf-owner, .ex-page + .mf-owner strong {
+    background: white;
+    color: #354460;
+    font-size: 10pt;
+    padding: 4pt 0;
+  }
+}
