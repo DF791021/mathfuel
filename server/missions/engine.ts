@@ -1,3 +1,4 @@
+import { coach } from "../../shared/mathCool.js";
 import { TRPCError } from "@trpc/server";
 import { randomInt } from "node:crypto";
 import { MISSION_DEFINITIONS, type MissionAction, type MissionId, type MissionReadiness, type MissionSummary, type MissionView } from "../../shared/missions.js";
@@ -68,7 +69,16 @@ function expectedAnswer(run: MissionRecord) {
 
 export function summarizeMission(run: MissionRecord): MissionSummary | null {
   if (run.status !== "completed" || !run.completedAt) return null;
+  // Only count adjacent, completed problems. The final problem has no follow-up.
+  const followUps = run.state.problems.slice(1).filter((_, i) =>
+    run.state.problems[i].steps.some(s => s.wrongAnswers.length > 0 || s.hintsUsed > 0));
+  const afterSupport = {
+    opportunities: followUps.length,
+    independent: followUps.filter(p => p.steps.every(s =>
+      s.answer !== null && s.wrongAnswers.length === 0 && s.hintsUsed === 0)).length,
+  };
   return {
+    ...(process.env.VERCEL_ENV === "preview" ? { afterSupport } : {}),
     runId: run.id,
     missionId: run.missionId,
     title: missionDefinition(run.missionId).title,
@@ -124,6 +134,10 @@ export function missionView(run: MissionRecord): MissionView {
     solved, answer: step.answer,
     feedback: solved ? "You found it. Keep building!" : step.wrongAnswers.length ? "Let's try again. Look at the counters and take your time." : null,
   };
+  if (process.env.VERCEL_ENV === "preview") {
+    const prior = state.problems[state.problemIndex - 1]?.steps[state.stepIndex];
+    view.question.guidance = coach(view.question, step, prior);
+  }
   return view;
 }
 

@@ -10,7 +10,21 @@ import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime()];
 
 export default defineConfig({
-  plugins,
+  plugins: [
+    ...plugins,
+    // An unconfigured relative tracker URL resolves to a lesson's HTML on preview.
+    process.env.VERCEL_ENV === "preview" &&
+      (!process.env.VITE_ANALYTICS_ENDPOINT || !process.env.VITE_ANALYTICS_WEBSITE_ID) && {
+        name: "skip-unconfigured-preview-analytics",
+        transformIndexHtml: {
+          order: "pre",
+          handler: (html: string) => html.replace(
+            /<script\s+defer\s+src="%VITE_ANALYTICS_ENDPOINT%\/umami"\s+data-website-id="%VITE_ANALYTICS_WEBSITE_ID%"><\/script>/,
+            ""
+          ),
+        },
+      },
+  ],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),

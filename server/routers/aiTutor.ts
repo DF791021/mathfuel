@@ -1,7 +1,14 @@
 import { protectedProcedure, router } from "../_core/trpc.js";
-import { invokeLLM } from "../_core/llm.js";
+import { invokeLLM as callProvider } from "../_core/llm.js";
+
 import { z } from "zod";
 import * as db from "../db.js";
+
+// On preview, always use the existing lesson content. Do not send learner data outside MathFuel.
+async function invokeLLM(input: Parameters<typeof callProvider>[0]) {
+  if (process.env.VERCEL_ENV === "preview") return { choices: [] };
+  return callProvider(input);
+}
 
 /**
  * AI Tutor Router
@@ -11,7 +18,7 @@ import * as db from "../db.js";
  * All responses are scaffolded for Grade 1-2 reading level.
  */
 
-const SYSTEM_PROMPT = `You are MathBuddy, a warm and encouraging math tutor for children in Grades 1-2 (ages 6-8).
+const SYSTEM_PROMPT = `You are MathCool, a warm and encouraging math tutor for children in Grades 1-2 (ages 6-8).
 
 RULES:
 - Use simple words a 6-year-old can read (no words over 3 syllables unless necessary)

@@ -59,7 +59,7 @@ export default function Home() {
     {
       icon: <Sparkles className="w-6 h-6 sm:w-8 sm:h-8" />,
       title: "Scaffolded Hints",
-      description: "Step-by-step hints that teach thinking — powered by an AI tutor.",
+      description: "Try a hint from MathCool, then solve a fresh problem on your own.",
       color: "text-accent",
       bg: "bg-accent/10",
     },

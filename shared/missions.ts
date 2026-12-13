@@ -21,6 +21,7 @@ export type MissionSummary = {
   firstTry: number;
   hintsUsed: number;
   wrongAnswers: number;
+  afterSupport?: { opportunities: number; independent: number };
   problemCount: number;
   completedAt: string;
 };
@@ -32,6 +33,7 @@ export type MissionReadiness = {
 };
 
 export type MissionOverview = {
+  mathCool?: boolean;
   missions: Array<{
     id: MissionId;
     title: string;
@@ -53,6 +55,7 @@ export type MissionView = {
   stepIndex: number;
   stepCount: number;
   question: {
+    guidance?: import("./mathCool.js").Guidance;
     prompt: string;
     equation: string;
     a: number;

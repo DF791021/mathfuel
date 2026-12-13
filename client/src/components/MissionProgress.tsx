@@ -1,3 +1,5 @@
+import { MathCoolNote } from "./MathCool";
+import { chooseMission } from "@shared/mathCool";
 import { Link } from "wouter";
 import { BookOpen, CheckCircle2, Flame, Lightbulb, RefreshCw, Rocket, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -13,11 +15,16 @@ function completionDate(value: string) {
 
 export function MissionStats({ summary }: { summary: MissionSummary }) {
   return (
+    <>
     <dl className="mf-stats" aria-label="Mission results">
       <div><dt>Independent</dt><dd>{summary.independent}<span>/{summary.problemCount}</span></dd></div>
       <div><dt>First try</dt><dd>{summary.firstTry}<span>/{summary.problemCount}</span></dd></div>
       <div><dt>Hints opened</dt><dd>{summary.hintsUsed}</dd></div>
     </dl>
+    {summary.afterSupport && summary.afterSupport.opportunities > 0 && (
+      <p className="mf-muted"><strong>{summary.afterSupport.independent} of {summary.afterSupport.opportunities}</strong> follow-up problems solved without hints or retries. A follow-up comes right after a problem that needed help.</p>
+    )}
+    </>
   );
 }
 
@@ -27,6 +34,7 @@ export function MissionLaunchCards({ heading = "Your next mission" }: { heading?
     retry: false,
   });
 
+  const pick = overview.data?.mathCool ? chooseMission(overview.data) : null;
   return (
     <section className="mf-panel" aria-labelledby="mission-launch-heading">
       <div className="mf-section-heading">
@@ -36,7 +44,12 @@ export function MissionLaunchCards({ heading = "Your next mission" }: { heading?
         </div>
         <Rocket className="mf-section-icon" aria-hidden="true" />
       </div>
-      <p className="mf-muted">Start with Make Ten, then use the same idea to add across ten. Each mission has five problems.</p>
+      {pick ? <div className="mc-launch">
+        <MathCoolNote text={pick.message} />
+        <Link className="mf-button mf-button-amber" href={`/missions/${pick.mission.id}${pick.mission.activeRunId ? `?run=${encodeURIComponent(pick.mission.activeRunId)}` : ""}`}>
+          {pick.mission.activeRunId ? "Resume" : "Try"} {pick.mission.title}
+        </Link>
+      </div> : <p className="mf-muted">Start with Make Ten, then use the same idea to add across ten. Each mission has five problems.</p>}
       {overview.isLoading ? (
         <p className="mf-loading" role="status">Loading your saved missions…</p>
       ) : overview.error ? (

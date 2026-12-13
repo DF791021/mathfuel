@@ -1,3 +1,4 @@
+import { FuelTank } from "@/components/MathCool";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BookOpen, CheckCircle2, Cloud, Flame, Lightbulb, Rocket, ShieldCheck, Sparkles } from "lucide-react";
@@ -163,22 +164,24 @@ function MissionSession({ missionId }: { missionId: MissionId }) {
         {missionId === "bridge-ten" && <p className="mf-step-label">{["Make a ten", "Find what is left", "Put the parts together"][view.stepIndex]}</p>}
         <h2 id="mission-question-heading" className="mf-question">{question.prompt}</h2>
         <p className="mf-equation" aria-label={question.equation.replace(/[□?]/g, "what")}>{question.equation}</p>
-        <TenFrame question={question} />
+        {question.guidance
+          ? <FuelTank key={`${view.id}-${view.problemIndex}-${view.stepIndex}-${question.solved}`} q={question} guide={question.guidance} />
+          : <TenFrame question={question} />}
         {question.solved ? (
           <><div className="mf-feedback mf-feedback-good" role="status"><p><CheckCircle2 size={20} aria-hidden="true" />{question.feedback ?? "You found it. Let’s keep going."}</p></div><div className="mf-actions"><button ref={nextRef} type="button" className="mf-button mf-button-amber" onClick={() => takeAction("next")} disabled={blocked}>{act.isPending ? "Saving…" : isFinalStep ? "Finish mission" : view.stepIndex < view.stepCount - 1 ? "Next step" : "Next problem"}</button></div></>
         ) : (
           <form onSubmit={submitAnswer} noValidate>
             <label className="mf-answer-label" htmlFor="mission-answer">Your answer</label>
             <div className="mf-answer-controls">
-              <input ref={inputRef} id="mission-answer" className="mf-answer-input" type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={answer} onChange={(event) => { setAnswer(event.target.value); setValidation(""); }} aria-invalid={!!validation} aria-describedby={validation ? "mission-validation" : question.feedback ? "mission-feedback" : undefined} disabled={blocked} />
+              <input ref={inputRef} id="mission-answer" className="mf-answer-input" type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={answer} onChange={(event) => { setAnswer(event.target.value); setValidation(""); }} aria-invalid={!!validation} aria-describedby={validation ? "mission-validation" : question.feedback && !question.guidance ? "mission-feedback" : undefined} disabled={blocked} />
               <button type="submit" className="mf-button mf-button-amber" disabled={blocked || !answer.trim()}>{act.isPending ? "Saving…" : "Check answer"}</button>
               <button type="button" className="mf-button mf-button-quiet" onClick={() => takeAction("hint")} disabled={blocked || question.hintsUsed >= 2}><Lightbulb size={18} aria-hidden="true" />{question.hintsUsed >= 2 ? "Hints shown" : question.hintsUsed ? "Another hint" : "Get a hint"}</button>
             </div>
             {validation && <div className="mf-error" id="mission-validation" role="alert"><p>{validation}</p></div>}
-            {question.feedback && <div className="mf-feedback" id="mission-feedback" role="status"><p>{question.feedback}</p></div>}
+            {question.feedback && !question.guidance && <div className="mf-feedback" id="mission-feedback" role="status"><p>{question.feedback}</p></div>}
           </form>
         )}
-        {question.hint && <div className="mf-hint-box" role="status"><strong>A little help: </strong>{question.hint}</div>}
+        {question.hint && !question.guidance && <div className="mf-hint-box" role="status"><strong>A little help: </strong>{question.hint}</div>}
         {notice && <div className="mf-notice" role="status"><p>{notice}</p></div>}
         {actionError && <div className="mf-error" role="alert"><p>{actionError}</p>{retryAction && <button type="button" className="mf-button mf-button-quiet" onClick={() => act.mutate(retryAction)} disabled={act.isPending}>{act.isPending ? "Saving again…" : "Try saving again"}</button>}</div>}
         <p className="mf-save-status" role="status"><Cloud size={17} aria-hidden="true" />{act.isPending ? "Saving this step…" : retryAction ? "Waiting to confirm this step." : "Your last step is saved."}</p>

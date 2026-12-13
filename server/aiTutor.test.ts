@@ -172,7 +172,7 @@ describe("getDefaultSummary", () => {
 
 describe("Prompt safety constraints", () => {
   // Read the actual prompts from the module to verify safety constraints
-  const SYSTEM_PROMPT = `You are MathBuddy, a warm and encouraging math tutor for children in Grades 1-2 (ages 6-8).
+  const SYSTEM_PROMPT = `You are MathCool, a warm and encouraging math tutor for children in Grades 1-2 (ages 6-8).
 
 RULES:
 - Use simple words a 6-year-old can read (no words over 3 syllables unless necessary)

@@ -361,7 +361,7 @@ export type InsertPasswordResetToken = typeof passwordResetTokens.$inferInsert;
 // ============================================================================
 
 /**
- * AI feedback ratings - students rate MathBuddy's hints and explanations
+ * AI feedback ratings - students rate MathCool's hints and explanations
  * Used to measure AI quality and improve prompts over time.
  */
 export const aiFeedback = mysqlTable("aiFeedback", {
