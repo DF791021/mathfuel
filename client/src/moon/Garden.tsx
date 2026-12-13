@@ -42,6 +42,7 @@ export function GardenHeader({
         </span>
       </a>
       <nav>
+        {logout && <a href="/explore" aria-label="Explore MathFuel"><Orbit size={20} /> Explore</a>}
         {logout ? (
           <>
             <a href="/skills">
@@ -631,7 +632,7 @@ export default function Garden() {
   return (
     <div className="mg-page">
       <div className="mg-wrap">
-        <GardenHeader home={raw ? "/dashboard" : "/"} />
+        <GardenHeader home={raw ? "/dashboard" : "/explore"} />
         {seed === null ? (
           <>
             <GardenIntro onStart={setSeed} />

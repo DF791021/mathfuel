@@ -13,6 +13,23 @@ export default defineConfig({
   define: { "import.meta.env.MF_ROVER_PREVIEW": JSON.stringify(process.env.VERCEL_ENV === "preview") },
   plugins: [
     ...plugins,
+    process.env.VERCEL_ENV === "preview" && {
+      name: "mathfuel-preview-campaign",
+      transformIndexHtml(html: string) {
+        const host = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+        const title = "MathFuel · Ride with MathCool";
+        const summary = "Take the wheel and teach a robot how to count. Try the rover mission, explore a family example or lead a five-minute class activity.";
+        const tags = host && /^[a-z0-9-]+\.vercel\.app$/i.test(host)
+          ? `<meta property="og:image" content="https://${host}/moon/ride.jpg" />
+    <meta name="twitter:image" content="https://${host}/moon/ride.jpg" />
+    <meta property="og:image:alt" content="A young explorer drives a rover with MathCool riding beside her." />`
+          : "";
+        return html
+          .replaceAll("MathFuel - Adaptive Math Practice for Young Learners", title)
+          .replace(/(<meta (?:name="(?:twitter:)?description"|property="og:description") content=")[^"]*"/g, `$1${summary}"`)
+          .replace("</head>", tags + "</head>");
+      },
+    },
     // An unconfigured relative tracker URL resolves to a lesson's HTML on preview.
     process.env.VERCEL_ENV === "preview" &&
       (!process.env.VITE_ANALYTICS_ENDPOINT || !process.env.VITE_ANALYTICS_WEBSITE_ID) && {

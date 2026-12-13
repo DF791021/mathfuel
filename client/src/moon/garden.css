@@ -1192,3 +1192,13 @@
   color:#99ffe1;
   font-weight:900;
 }
+
+@media (max-width: 400px) {
+  .mg-head nav a[aria-label="Explore MathFuel"] {
+    font-size: 0;
+    gap: 0;
+  }
+  .mg-head nav a[aria-label="Explore MathFuel"] svg {
+    display: block;
+  }
+}

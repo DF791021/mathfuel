@@ -7,7 +7,9 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { Toaster } from "sonner";
 
 // Lazy load pages
-const Home = React.lazy(() => import("./pages/Home"));
+const Home = import.meta.env.MF_ROVER_PREVIEW
+  ? React.lazy(() => import("./moon/Expedition"))
+  : React.lazy(() => import("./pages/Home"));
 const GoogleParent = React.lazy(() => import("./pages/GoogleParent"));
 const Garden = React.lazy(() => import("./moon/Garden"));
 const Teach = React.lazy(() => import("./moon/Teach"));
@@ -28,6 +30,7 @@ function Router() {
     <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>}>
       <Switch>
         <Route path="/" component={Home} />
+        {import.meta.env.MF_ROVER_PREVIEW && <Route path="/explore" component={Home} />}
         <Route path="/google-parent" component={GoogleParent} />
         {import.meta.env.MF_ROVER_PREVIEW && <Route path="/moon-garden" component={Garden} />}
         {import.meta.env.MF_ROVER_PREVIEW && <Route path="/teach" component={Teach} />}
