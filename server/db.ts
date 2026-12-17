@@ -639,15 +639,32 @@ export async function redeemParentInviteAtomically(parentId: number, code: strin
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
+    // One lock per authenticated parent serializes requests across instances.
+    const [parent] = await tx.select({ id: users.id, userType: users.userType }).from(users)
+      .where(eq(users.id, parentId)).for("update");
+    if (!parent || parent.userType !== "parent") return { status: "invalid" as const };
+    const since = new Date(Date.now() - 15 * 60 * 1000);
+    const filter = and(eq(auditLog.adminId, parentId), eq(auditLog.action, "family_invite_attempt"),
+      eq(auditLog.resourceType, "family_invite"));
+    // Keep only a bounded rolling window. Never store code, IP or child identity.
+    const attempts = await tx.select({ id: auditLog.id, createdAt: auditLog.createdAt }).from(auditLog).where(filter);
+    const expired = attempts.filter(row => row.createdAt <= since).map(row => row.id);
+    if (expired.length) await tx.delete(auditLog).where(inArray(auditLog.id, expired));
+    if (attempts.length - expired.length >= 5) return { status: "throttled" as const };
+    await tx.insert(auditLog).values({ adminId: parentId, action: "family_invite_attempt", resourceType: "family_invite" });
+    // Student before invite lock, matching revocation's order.
+    const [candidate] = await tx.select({ studentId: inviteCodes.studentId }).from(inviteCodes)
+      .where(eq(inviteCodes.code, code)).limit(1);
+    if (!candidate) return { status: "invalid" as const };
+    const [student] = await tx.select({ id: users.id, name: users.name, userType: users.userType })
+      .from(users).where(eq(users.id, candidate.studentId)).for("update");
     const [invite] = await tx.select().from(inviteCodes).where(eq(inviteCodes.code, code)).for("update");
-    if (!invite || invite.usedBy !== null || invite.expiresAt.getTime() <= Date.now()) {
+    if (!student || student.userType !== "student" || student.id === parentId ||
+        !invite || invite.studentId !== student.id || invite.usedBy !== null || invite.expiresAt.getTime() <= Date.now()) {
       return { status: "invalid" as const };
     }
-    const [student] = await tx.select({ id: users.id, name: users.name, userType: users.userType })
-      .from(users).where(eq(users.id, invite.studentId)).for("update");
-    if (!student || student.userType !== "student" || student.id === parentId) return { status: "invalid" as const };
     const [existing] = await tx.select({ id: parentStudentLinks.id }).from(parentStudentLinks)
-      .where(and(eq(parentStudentLinks.parentId, parentId), eq(parentStudentLinks.studentId, student.id))).limit(1);
+      .where(and(eq(parentStudentLinks.parentId, parentId), eq(parentStudentLinks.studentId, student.id))).for("update");
     if (existing) return { status: "already_linked" as const };
     await tx.insert(parentStudentLinks).values({ parentId, studentId: student.id, relationship });
     await tx.update(inviteCodes).set({ usedBy: parentId, usedAt: new Date() }).where(eq(inviteCodes.id, invite.id));
@@ -713,3 +730,43 @@ export async function unlinkParentStudent(parentId: number, studentId: number) {
     ));
 }
 
+
+export async function getStudentParentSummaries(studentId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.select({ id: users.id, name: users.name }).from(parentStudentLinks)
+    .innerJoin(users, eq(users.id, parentStudentLinks.parentId))
+    .where(and(eq(parentStudentLinks.studentId, studentId), eq(users.userType, "parent")));
+}
+
+export async function cancelStudentInvites(studentId: number, parentId?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async tx => {
+    const [student] = await tx.select({ userType: users.userType }).from(users).where(eq(users.id, studentId)).for("update");
+    if (!student || student.userType !== "student") return false;
+    if (parentId !== undefined) {
+      const [link] = await tx.select({ id: parentStudentLinks.id }).from(parentStudentLinks)
+        .where(and(eq(parentStudentLinks.studentId, studentId), eq(parentStudentLinks.parentId, parentId))).for("update");
+      if (!link) return false;
+      await tx.delete(parentStudentLinks).where(and(eq(parentStudentLinks.studentId, studentId), eq(parentStudentLinks.parentId, parentId)));
+    }
+    await tx.update(inviteCodes).set({ expiresAt: new Date() })
+      .where(and(eq(inviteCodes.studentId, studentId), sql`${inviteCodes.usedBy} IS NULL`, gte(inviteCodes.expiresAt, new Date())));
+    return true;
+  });
+}
+
+export async function getOrCreateStudentInvite(studentId: number, code: string, expiresAt: Date) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async tx => {
+    const [student] = await tx.select({ userType: users.userType }).from(users).where(eq(users.id, studentId)).for("update");
+    if (!student || student.userType !== "student") throw new Error("Student account required");
+    const [existing] = await tx.select().from(inviteCodes).where(and(eq(inviteCodes.studentId, studentId),
+      sql`${inviteCodes.usedBy} IS NULL`, gte(inviteCodes.expiresAt, new Date()))).limit(1);
+    if (existing) return { code: existing.code, expiresAt: existing.expiresAt, isExisting: true };
+    await tx.insert(inviteCodes).values({ studentId, code, expiresAt });
+    return { code, expiresAt, isExisting: false };
+  });
+}

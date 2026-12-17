@@ -1,14 +1,14 @@
+import { TRPCError } from "@trpc/server";
 import { MATHCOOL_PERSONA } from "../../shared/mathCoolIntelligence.js";
 import { protectedProcedure, router } from "../_core/trpc.js";
-import type { invokeLLM as callProvider } from "../_core/llm.js";
+import { invokeLLM as callProvider } from "../_core/llm.js";
 
 import { z } from "zod";
 import * as db from "../db.js";
 
-// Release safety: always use reviewed lesson content. The legacy provider
-// accepts learner data and free-text model output; do not send either outside
-// MathFuel until a separate consent, privacy, and output-safety review passes.
-async function invokeLLM(_input: Parameters<typeof callProvider>[0]) {
+// Until separate privacy review and approved consent, use curated local content everywhere.
+async function invokeLLM(input: Parameters<typeof callProvider>[0]) {
+  void input;
   return { choices: [] };
 }
 
@@ -278,14 +278,19 @@ Return ONLY the message text.`;
       comment: z.string().max(500).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      if (ctx.user.userType !== "student") throw new TRPCError({ code: "FORBIDDEN" });
+      if (input.sessionId !== undefined) {
+        const session = await db.getPracticeSession(input.sessionId);
+        if (!session || session.studentId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND" });
+      }
       const result = await db.submitAIFeedback({
         studentId: ctx.user.id,
         sessionId: input.sessionId ?? null,
         problemId: input.problemId ?? null,
         responseType: input.responseType,
         rating: input.rating,
-        aiResponseText: input.aiResponseText ?? null,
-        comment: input.comment ?? null,
+        aiResponseText: null,
+        comment: null,
       });
       return { success: true, id: result?.id ?? null };
     }),
@@ -295,6 +300,7 @@ Return ONLY the message text.`;
    */
   getFeedbackStats: protectedProcedure
     .query(async ({ ctx }) => {
+      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
       return db.getAIFeedbackStats();
     }),
 
@@ -304,6 +310,8 @@ Return ONLY the message text.`;
   getSessionFeedback: protectedProcedure
     .input(z.object({ sessionId: z.number().int() }))
     .query(async ({ ctx, input }) => {
+      const session = await db.getPracticeSession(input.sessionId);
+      if (!session || session.studentId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND" });
       return db.getAIFeedbackForSession(input.sessionId);
     }),
 });

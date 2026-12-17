@@ -64,6 +64,21 @@ try {
   const parentB = await actor("parent-b", "parent");
   const guest = appRouter.createCaller({ req: request(), res: {}, user: null });
   passed("four synthetic accounts through actual registration, login, JWT and MySQL");
+  assert.equal((await guest.auth.getAccountPolicy()).accountsEnabled, true);
+  const originalEnv = process.env.VERCEL_ENV;
+  try {
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await guest.auth.getAccountPolicy()).accountsEnabled, false);
+    assert.equal(await student.caller.auth.me(), null);
+    await denied(student.caller.parent.getMyParents(), "UNAUTHORIZED");
+    await denied(guest.auth.register({ email: "blocked@example.test", password: "fake-invalid", name: "Synthetic", userType: "student" }), "FORBIDDEN");
+  } finally {
+    if (originalEnv === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = originalEnv;
+  }
+  await denied(student.caller.auth.setUserType({ userType: "parent" }), "FORBIDDEN");
+  await denied(parentA.caller.auth.setUserType({ userType: "student" }), "FORBIDDEN");
+  passed("production accounts fail closed; authenticated self-service role escalation denied");
 
   phase = "empty curriculum and role boundaries";
   await denied(student.caller.practice.startSession({ gradeLevel: 12 }), "PRECONDITION_FAILED");
@@ -81,7 +96,9 @@ try {
   const expired = await student.caller.parent.generateInviteCode();
   await control.execute("UPDATE inviteCodes SET expiresAt = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE studentId = ? AND code = ?", [student.id, expired.code]);
   await denied(parentA.caller.parent.redeemInviteCode({ code: expired.code }), "BAD_REQUEST");
-  const invite = await student.caller.parent.generateInviteCode();
+  const simultaneous = await Promise.all([student.caller.parent.generateInviteCode(), student.caller.parent.generateInviteCode()]);
+  assert.equal(simultaneous[0].code, simultaneous[1].code);
+  const invite = simultaneous[0];
   assert.notEqual(invite.code, expired.code);
   await denied(other.caller.parent.redeemInviteCode({ code: invite.code }), "FORBIDDEN");
   const competing = await Promise.allSettled([parentA.caller.parent.redeemInviteCode({ code: invite.code }), parentB.caller.parent.redeemInviteCode({ code: invite.code })]);
@@ -123,6 +140,36 @@ try {
   assert.equal(Number(attempts.n), 10); assert.equal(Number(attempts.uniqueN), 10);
   passed("10 distinct questions, nine correct, one hint, 90% accuracy, exact durable session, difficulty sequence " + difficulties.join(","));
 
+  phase = "grades 2–5 structured curriculum and answer privacy";
+  for (const gradeLevel of [2,3,4,5]) {
+    const skills = await guest.mathContent.getSkillsByGrade({ gradeLevel });
+    const skill = skills.find(s => s.slug.startsWith("g" + gradeLevel + "-") && s.prerequisiteSkillId);
+    assert(skill);
+    const publicQuestions = await guest.mathContent.getProblemsBySkill({ skillId: skill.id });
+    assert.equal(publicQuestions.length,10);
+    assert(publicQuestions.every(q => !("correctAnswer" in q) && !("hintSteps" in q) && !("explanation" in q)));
+    const { sessionId: sid } = await student.caller.practice.startSession({ gradeLevel, skillIds: [skill.id] });
+    const seenIds = new Set();
+    for (let i=0;i<10;i++) {
+      const question=await student.caller.practice.getNextProblem({ sessionId:sid,gradeLevel });
+      assert(question && !seenIds.has(question.id)); seenIds.add(question.id);
+      const [[answer]]=await control.execute("SELECT correctAnswer FROM mathProblems WHERE id=?",[question.id]);
+      const result=await student.caller.practice.submitAnswer({ sessionId:sid,problemId:question.id,answer:String(answer.correctAnswer) });
+      assert(result.isCorrect);
+    }
+    const result=await student.caller.practice.completeSession({sessionId:sid});
+    assert.equal(result.accuracy,100); assert.equal(result.totalProblems,10);
+    passed("grade " + gradeLevel + " focused 10-question session persisted; no public answer leakage");
+  }
+  await denied(other.caller.aiTutor.getSessionFeedback({sessionId}),"NOT_FOUND");
+  await denied(other.caller.aiTutor.submitFeedback({sessionId,responseType:"hint",rating:"up"}),"NOT_FOUND");
+  await denied(other.caller.aiTutor.getFeedbackStats(),"FORBIDDEN");
+  const feedback=await student.caller.aiTutor.submitFeedback({sessionId,responseType:"hint",rating:"up",comment:"synthetic free text",aiResponseText:"synthetic free text"});
+  assert(feedback.success);
+  const [[feedbackRow]]=await control.execute("SELECT comment,aiResponseText FROM aiFeedback WHERE id=?",[feedback.id]);
+  assert.equal(feedbackRow.comment,null); assert.equal(feedbackRow.aiResponseText,null);
+  passed("AI feedback scoped to its owner; free text discarded");
+
   phase = "linked parent dashboard and revocation";
   const [child] = await parent.caller.parent.getChildren();
   assert.equal(child.id, student.id);
@@ -134,7 +181,29 @@ try {
   await denied(unrelated.caller.parent.getChildProgress({ childId: student.id }), "FORBIDDEN");
   await denied(unrelated.caller.parent.getMissionProgress({ childId: student.id }), "FORBIDDEN");
   await denied(unrelated.caller.parent.unlinkChild({ childId: student.id }), "FORBIDDEN");
+  assert.deepEqual((await student.caller.parent.getMyParents()).map(p=>p.id),[parent.id]);
+  await denied(other.caller.parent.disconnectParent({parentId:parent.id}),"FORBIDDEN");
+  const pending=await student.caller.parent.generateInviteCode();
+  await student.caller.parent.disconnectParent({parentId:parent.id});
+  assert.deepEqual(await student.caller.parent.getMyParents(),[]);
+  assert.deepEqual(await student.caller.parent.getMyInviteCodes(),[]);
+  await denied(parent.caller.parent.getChildProgress({childId:student.id}),"FORBIDDEN");
+  await denied(parent.caller.parent.getMissionProgress({childId:student.id}),"FORBIDDEN");
+  await denied(parent.caller.parent.redeemInviteCode({code:pending.code}),"BAD_REQUEST");
+  const cancelled=await student.caller.parent.generateInviteCode();
+  await student.caller.parent.cancelMyInvites();
+  await denied(unrelated.caller.parent.redeemInviteCode({code:cancelled.code}),"BAD_REQUEST");
+  // Explicitly clear *only* fixture attempt counters to test a fresh sliding window.
+  await control.execute("DELETE FROM auditLog WHERE adminId IN (?,?) AND action='family_invite_attempt'",[parent.id,unrelated.id]);
+  const fresh=await student.caller.parent.generateInviteCode();
+  await parent.caller.parent.redeemInviteCode({code:fresh.code});
   await parent.caller.parent.unlinkChild({ childId: student.id });
+  const another=await student.caller.parent.generateInviteCode();
+  const bad=another.code.slice(0,5)+(another.code.endsWith("A")?"B":"A");
+  for(let i=0;i<5;i++) await denied(unrelated.caller.parent.redeemInviteCode({code:bad}),"BAD_REQUEST");
+  await denied(unrelated.caller.parent.redeemInviteCode({code:another.code}),"TOO_MANY_REQUESTS");
+  assert.deepEqual(await unrelated.caller.parent.getChildren(),[]);
+  passed("student cancellation and disconnect immediately revoke links and pending codes; five attempts throttle sixth");
   assert.deepEqual(await parent.caller.parent.getChildren(), []);
   await denied(parent.caller.parent.getChildProgress({ childId: student.id }), "FORBIDDEN");
   await denied(parent.caller.parent.getMissionProgress({ childId: student.id }), "FORBIDDEN");
@@ -158,6 +227,7 @@ try {
         await control.execute("DELETE FROM inviteCodes WHERE studentId IN (" + placeholders + ") OR usedBy IN (" + placeholders + ")", [...ids,...ids]);
         await control.execute("DELETE FROM parentStudentLinks WHERE parentId IN (" + placeholders + ") OR studentId IN (" + placeholders + ")", [...ids,...ids]);
         await control.execute("DELETE FROM passwordResetTokens WHERE userId IN (" + placeholders + ")", ids);
+        await control.execute("DELETE FROM auditLog WHERE adminId IN (" + placeholders + ") AND action='family_invite_attempt'", ids);
         await control.execute("DELETE FROM users WHERE id IN (" + placeholders + ") AND email IN (" + marks + ")", [...ids,...emails]);
         await control.commit();
         passed("only per-run synthetic accounts and their records cleaned up");

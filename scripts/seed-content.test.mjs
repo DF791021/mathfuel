@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { buildProgression } from "./curriculum-progression.mjs";
 import { curriculumCounts, seedCurriculum, verifiedStagingConnectionOptions } from "./seed-content.mjs";
 
 const valid = new URL("mysql://stage_runtime:synthetic@staging.invalid:3306/mathfuel_staging");
@@ -43,10 +44,10 @@ function fake({ database = "mathfuel_staging", tls = "TLS_AES_256_GCM_SHA384", f
     },
   };
 }
-test("reviewed curriculum loads 7 domains, 24 skills, 120 questions; repeat writes zero", async () => {
+test("reviewed curriculum loads 15 domains, 47 skills, 350 questions; repeat writes zero", async () => {
   const conn = fake();
   const first = await seedCurriculum(conn);
-  assert.deepEqual(curriculumCounts, { domains: 7, skills: 24, problems: 120 });
+  assert.deepEqual(curriculumCounts, { domains: 15, skills: 47, problems: 350 });
   assert.deepEqual(first, { ...curriculumCounts, expected: curriculumCounts });
   const repeat = await seedCurriculum(conn);
   assert.deepEqual(repeat, { domains: 0, skills: 0, problems: 0, expected: curriculumCounts });
@@ -66,4 +67,25 @@ test("actual connection must be staging and encrypted before any write", async (
     assert.equal(conn.status.writes, 0);
     assert.equal(conn.status.locked, false);
   }
+});
+
+test("grades 2–5 progression has ordered prerequisites, distinct prompts and five difficulty tiers", () => {
+  const { domains, skills, problems } = buildProgression();
+  assert.deepEqual([...new Set(domains.map(x => x.gradeLevel))], [2,3,4,5]);
+  const seen = new Set(["hundreds-tens-ones"]);
+  for (const skill of skills) {
+    assert(seen.has(skill.prerequisite), skill.slug);
+    assert(!seen.has(skill.slug));
+    seen.add(skill.slug);
+    const questions = problems[skill.slug];
+    assert.equal(questions.length, 10);
+    assert.equal(new Set(questions.map(q=>q.questionText)).size, 10);
+    assert.deepEqual([...new Set(questions.map(q=>q.difficulty))], [1,2,3,4,5]);
+    assert(questions.every(q=>Number.isFinite(Number(q.correctAnswer)) && JSON.parse(q.hintSteps).length === 2));
+  }
+  assert.equal(problems["g2-three-digit"][0].correctAnswer, "121");
+  assert.equal(problems["g3-multiply"][0].correctAnswer, "12");
+  assert.equal(problems["g4-equivalent"][0].correctAnswer, "2");
+  assert.equal(problems["g5-decimal-add"][0].correctAnswer, "1.52");
+  assert.equal(problems["g5-volume"][0].correctAnswer, "24");
 });

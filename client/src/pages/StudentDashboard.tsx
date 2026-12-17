@@ -202,7 +202,13 @@ function RecentSessions({ sessions }: { sessions: any[] }) {
 
 function InviteCodeCard() {
   const [copied, setCopied] = useState(false);
-  const generateCode = trpc.parent.generateInviteCode.useMutation();
+  const utils = trpc.useUtils();
+  const parents = trpc.parent.getMyParents.useQuery();
+  const invites = trpc.parent.getMyInviteCodes.useQuery();
+  const refresh = () => { generateCode.reset(); void utils.parent.getMyParents.invalidate(); void utils.parent.getMyInviteCodes.invalidate(); };
+  const generateCode = trpc.parent.generateInviteCode.useMutation({ onSuccess: () => { void utils.parent.getMyInviteCodes.invalidate(); } });
+  const cancel = trpc.parent.cancelMyInvites.useMutation({ onSuccess: refresh });
+  const disconnect = trpc.parent.disconnectParent.useMutation({ onSuccess: refresh });
 
   const handleGenerate = () => {
     generateCode.mutate(undefined, {
@@ -211,7 +217,7 @@ function InviteCodeCard() {
   };
 
   const handleCopy = (code: string) => {
-    navigator.clipboard.writeText(code);
+    void navigator.clipboard.writeText(code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -229,7 +235,7 @@ function InviteCodeCard() {
               Share this code with your parent so they can track your progress.
             </p>
 
-            {generateCode.data ? (
+            {generateCode.data && invites.data?.some(invite => invite.code === generateCode.data?.code) ? (
               <div className="mt-3">
                 <div className="flex items-center gap-2">
                   <div className="bg-white rounded-lg px-4 py-2.5 font-mono text-lg sm:text-2xl font-bold tracking-[0.2em] text-indigo-700 border border-indigo-200 shadow-sm">
@@ -245,7 +251,7 @@ function InviteCodeCard() {
                   </Button>
                 </div>
                 <p className="text-[10px] sm:text-xs text-indigo-500 mt-1.5">
-                  {generateCode.data.isExisting ? "Your existing code" : "New code generated"} — valid for 7 days
+                  {generateCode.data.isExisting ? "Your existing code" : "New code generated"} — valid for 24 hours
                 </p>
               </div>
             ) : (
@@ -263,6 +269,17 @@ function InviteCodeCard() {
                 Generate Invite Code
               </Button>
             )}
+            <div className="mt-4 space-y-2">
+              {invites.data?.length ? <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel active invitations</Button> : null}
+              <h4 className="font-semibold text-sm text-indigo-900">Connected parents</h4>
+              {parents.isLoading ? <p>Loading…</p> : parents.isError ? <p>Unable to load connections. Try refreshing.</p> : !parents.data?.length ? <p className="text-sm">No parents connected.</p> : parents.data.map(parent => (
+                <div key={parent.id} className="flex items-center justify-between gap-2">
+                  <span className="text-sm">{parent.name || "Parent"}</span>
+                  <Button variant="outline" size="sm" disabled={disconnect.isPending} onClick={() => { if (window.confirm("Disconnect this parent and cancel unused invitations?")) disconnect.mutate({ parentId: parent.id }); }}>Disconnect</Button>
+                </div>
+              ))}
+              {cancel.isError || disconnect.isError || generateCode.isError ? <p role="alert" className="text-sm text-red-700">Unable to complete that request. Please try again.</p> : null}
+            </div>
           </div>
         </div>
       </CardContent>
@@ -438,3 +455,4 @@ export default function StudentDashboard() {
     </div>
   );
 }
+

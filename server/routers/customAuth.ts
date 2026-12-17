@@ -1,3 +1,4 @@
+import { accountsAllowed } from "../_core/accountPrivacy.js";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { SignJWT } from "jose";
@@ -85,7 +86,12 @@ function buildResetEmailHtml(name: string, resetUrl: string): string {
   `;
 }
 
+function requireAccountAccess() {
+  if (!accountsAllowed()) throw new TRPCError({ code: "FORBIDDEN", message: "Account access is not enabled. Explore as a guest." });
+}
+
 export const customAuthRouter = router({
+  getAccountPolicy: publicProcedure.query(() => ({ accountsEnabled: accountsAllowed() })),
   register: publicProcedure
     .input(
       z.object({
@@ -97,6 +103,8 @@ export const customAuthRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
+      requireAccountAccess();
+      if (process.env.VERCEL_ENV === "preview" && !input.email.toLowerCase().endsWith("@example.test")) throw new TRPCError({ code: "FORBIDDEN", message: "Preview accounts must use fictional @example.test addresses." });
       const existing = await getUserByEmail(input.email);
       if (existing) {
         // Knowing an OAuth account's email is not proof of ownership. The
@@ -149,6 +157,7 @@ export const customAuthRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
+      requireAccountAccess();
       const user = await getUserByEmail(input.email);
       if (!user) {
         throw new Error("Invalid email or password.");
@@ -195,6 +204,8 @@ export const customAuthRouter = router({
   forgotPassword: publicProcedure
     .input(z.object({ email: z.string().email() }))
     .mutation(async ({ ctx, input }) => {
+      requireAccountAccess();
+      if (process.env.VERCEL_ENV === "preview") return { success: true, message: "Email recovery is disabled in the synthetic preview." };
       // Always return success to prevent email enumeration
       const user = await getUserByEmail(input.email);
       if (!user) {
@@ -239,6 +250,7 @@ export const customAuthRouter = router({
   verifyResetToken: publicProcedure
     .input(z.object({ token: z.string().min(1) }))
     .query(async ({ input }) => {
+      if (!accountsAllowed()) return { valid: false };
       const dbConn = await db.getDb();
       if (!dbConn) return { valid: false };
 
@@ -267,6 +279,7 @@ export const customAuthRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
+      requireAccountAccess();
       const dbConn = await db.getDb();
       if (!dbConn) {
         throw new Error("Service temporarily unavailable. Please try again.");
@@ -313,7 +326,7 @@ export const customAuthRouter = router({
       return { success: true, message: "Password has been reset. You can now log in with your new password." };
     }),
 
-  me: publicProcedure.query((opts) => publicUser(opts.ctx.user)),
+  me: publicProcedure.query((opts) => accountsAllowed() ? publicUser(opts.ctx.user) : null),
 
   logout: publicProcedure.mutation(({ ctx }) => {
     const cookieOptions = getSessionCookieOptions(ctx.req);
@@ -324,14 +337,17 @@ export const customAuthRouter = router({
   setUserType: protectedProcedure
     .input(z.object({ userType: z.enum(["student", "parent", "teacher"]) }))
     .mutation(async ({ ctx, input }) => {
-      await db.updateUserType(ctx.user.id, input.userType);
+      requireAccountAccess();
+      if (input.userType !== ctx.user.userType) throw new TRPCError({ code: "FORBIDDEN", message: "Account roles cannot be changed through self-service." });
       return { success: true };
     }),
 
   setGrade: protectedProcedure
     .input(z.object({ gradeLevel: z.number().int().min(1).max(12) }))
     .mutation(async ({ ctx, input }) => {
+      requireAccountAccess();
       await db.updateUserGrade(ctx.user.id, input.gradeLevel);
       return { success: true };
     }),
 });
+

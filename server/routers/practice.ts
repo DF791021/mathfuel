@@ -58,6 +58,7 @@ export const practiceRouter = router({
       gradeLevel: z.number().int().min(1).max(12).default(1),
     }))
     .mutation(async ({ ctx, input }) => {
+      if (ctx.user.userType !== "student") throw new TRPCError({ code: "FORBIDDEN" });
       // Verify curriculum before creating any session or recording activity.
       const gradeSkills = await db.getSkillsByGrade(input.gradeLevel);
       const available = new Set(gradeSkills.map(skill => skill.id));
@@ -141,7 +142,7 @@ export const practiceRouter = router({
     .input(z.object({
       sessionId: z.number().int(),
       problemId: z.number().int(),
-      answer: z.string(),
+      answer: z.string().max(200),
       timeSpentSeconds: z.number().int().min(0).default(0),
       hintsViewed: z.number().int().min(0).default(0),
     }))
@@ -166,13 +167,19 @@ export const practiceRouter = router({
       const isCorrect = checkAnswer(input.answer, problem.correctAnswer, problem.answerType);
       const isFirstTry = input.hintsViewed === 0;
 
+      const answer = input.answer.trim();
+      const choices = Array.isArray(problem.choices) ? problem.choices : [];
+      const safeAnswer = /^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(answer)
+        || /^(true|false)$/i.test(answer) || choices.includes(answer)
+        || (isCorrect && answer === problem.correctAnswer) ? answer : "[unrecognized response]";
+
       // Record the attempt
       await db.createProblemAttempt({
         sessionId: input.sessionId,
         studentId: ctx.user.id,
         problemId: input.problemId,
         skillId: problem.skillId,
-        studentAnswer: input.answer,
+        studentAnswer: safeAnswer,
         isCorrect,
         isFirstTry,
         hintsViewed: input.hintsViewed,

@@ -59,7 +59,8 @@ export default function PracticeSession() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const utils = trpc.useUtils();
-  const gradeLevel = user?.gradeLevel ?? 1;
+  const selectedSkill = trpc.mathContent.getSkill.useQuery({ id: skillId || 0 }, { enabled: !!skillId });
+  const gradeLevel = selectedSkill.data?.gradeLevel ?? user?.gradeLevel ?? 1;
 
   useEffect(() => { document.title = "Practice - MathFuel"; }, []);
   useEffect(() => {
@@ -151,6 +152,7 @@ export default function PracticeSession() {
   }, [sessionId, gradeLevel, utils, completeSessionMutation, problemCount]);
 
   const handleStart = () => {
+    if (skillId && !selectedSkill.data) { toast.error("This skill is not available yet."); return; }
     startSessionMutation.mutate({ sessionType: "daily", skillIds: skillId ? [skillId] : undefined, gradeLevel });
   };
 
@@ -226,7 +228,7 @@ export default function PracticeSession() {
       <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-4 sm:py-6 safe-bottom">
         <AnimatePresence mode="wait">
           {state === "setup" && (
-            <SetupScreen key="setup" onStart={handleStart} isLoading={startSessionMutation.isPending} skillId={skillId} />
+            <SetupScreen key="setup" onStart={handleStart} isLoading={startSessionMutation.isPending || (!!skillId && selectedSkill.isLoading)} skillId={skillId} />
           )}
           {state === "playing" && currentProblem && (
             <ProblemScreen

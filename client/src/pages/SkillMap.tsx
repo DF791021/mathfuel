@@ -53,10 +53,11 @@ export default function SkillMap() {
     if (user?.gradeLevel) setSelectedGrade(user.gradeLevel);
   }, [user?.gradeLevel]);
 
-  const { data: domains, isLoading: domainsLoading } = trpc.mathContent.getDomains.useQuery(
-    { gradeLevel: selectedGrade },
-    { enabled: isAuthenticated }
-  );
+  const allDomains = trpc.mathContent.getAllDomains.useQuery(undefined, { enabled: isAuthenticated });
+  const gradeSkills = trpc.mathContent.getSkillsByGrade.useQuery({ gradeLevel: selectedGrade }, { enabled: isAuthenticated });
+  const domainsLoading = allDomains.isLoading || gradeSkills.isLoading;
+  const domains = allDomains.data?.filter(domain => gradeSkills.data?.some(skill => skill.domainId === domain.id));
+
 
   const { data: mastery } = trpc.student.getMastery.useQuery(undefined, {
     enabled: isAuthenticated,
@@ -94,13 +95,13 @@ export default function SkillMap() {
               Skill Map
             </h1>
           </div>
-          <div className="flex gap-1 sm:gap-2">
-            {[1, 2].map((grade) => (
+          <div className="flex flex-wrap justify-end gap-1 sm:gap-2">
+            {[1, 2, 3, 4, 5].map((grade) => (
               <Button key={grade} variant={selectedGrade === grade ? "default" : "outline"}
                 size="sm" onClick={() => setSelectedGrade(grade)}
                 className="text-xs sm:text-sm h-7 sm:h-9 px-2.5 sm:px-4"
               >
-                Grade {grade}
+                {grade}
               </Button>
             ))}
           </div>
@@ -114,7 +115,7 @@ export default function SkillMap() {
           </div>
         ) : (
           domains?.map((domain: any, domainIndex: number) => (
-            <DomainSection key={domain.id} domain={domain} index={domainIndex} masteryMap={masteryMap} />
+            <DomainSection key={domain.id} domain={domain} index={domainIndex} masteryMap={masteryMap} selectedGrade={selectedGrade} />
           ))
         )}
 
@@ -129,14 +130,15 @@ export default function SkillMap() {
   );
 }
 
-function DomainSection({ domain, index, masteryMap }: {
-  domain: any; index: number; masteryMap: Map<number, any>;
+function DomainSection({ domain, index, masteryMap, selectedGrade }: {
+  domain: any; index: number; masteryMap: Map<number, any>; selectedGrade: number;
 }) {
-  const { data: skills, isLoading } = trpc.mathContent.getSkillsByDomain.useQuery(
+  const { data: allSkills, isLoading } = trpc.mathContent.getSkillsByDomain.useQuery(
     { domainId: domain.id },
     { refetchOnWindowFocus: false }
   );
 
+  const skills = allSkills?.filter(skill => skill.gradeLevel === selectedGrade);
   const domainMastery = useMemo(() => {
     if (!skills) return { mastered: 0, total: 0, pct: 0 };
     const mastered = skills.filter((s: any) => masteryMap.get(s.id)?.masteryLevel === "mastered").length;
@@ -181,6 +183,7 @@ function DomainSection({ domain, index, masteryMap }: {
 
 function SkillCard({ skill, mastery, index }: { skill: any; mastery: any; index: number }) {
   const [, navigate] = useLocation();
+  const prerequisite = trpc.mathContent.getSkill.useQuery({ id: skill.prerequisiteSkillId ?? 0 }, { enabled: !!skill.prerequisiteSkillId });
   const score = mastery?.masteryScore ?? 0;
   const level = mastery?.masteryLevel ?? "not_started";
 
@@ -206,6 +209,7 @@ function SkillCard({ skill, mastery, index }: { skill: any; mastery: any; index:
         <div className="flex-1 min-w-0">
           <p className="font-medium text-xs sm:text-sm truncate">{skill.name}</p>
           <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{skill.description}</p>
+          {prerequisite.data && <p className="text-[10px] text-muted-foreground">Recommended after: {prerequisite.data.name}</p>}
         </div>
 
         {/* Badge + arrow */}
@@ -217,3 +221,4 @@ function SkillCard({ skill, mastery, index }: { skill: any; mastery: any; index:
     </motion.div>
   );
 }
+

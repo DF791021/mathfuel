@@ -1,3 +1,4 @@
+import { buildProgression } from "./curriculum-progression.mjs";
 import { pathToFileURL } from "node:url";
 
 // The existing reviewed curriculum is intentionally kept unchanged.
@@ -248,6 +249,11 @@ const problems = {
 };
 
 
+const progression = buildProgression();
+domains.push(...progression.domains);
+skills.push(...progression.skills);
+Object.assign(problems, progression.problems);
+
 // Only explicit staging execution is supported. No implicit application startup
 // writes, no schema DDL, no destructive operations, and no administrator account.
 const STAGING_DATABASE = "mathfuel_staging";
@@ -316,9 +322,11 @@ export async function seedCurriculum(conn) {
       if (!domainId) throw new Error("Curriculum domain missing");
       let [[row]] = await conn.execute("SELECT id FROM mathSkills WHERE slug = ?", [s.slug]);
       if (!row) {
+        const prerequisiteId = s.prerequisite ? skillIds.get(s.prerequisite) : null;
+        if (s.prerequisite && !prerequisiteId) throw new Error("Curriculum prerequisite must precede its dependent skill");
         const [result] = await conn.execute(
-          "INSERT INTO mathSkills (domainId, name, slug, gradeLevel, displayOrder, description) VALUES (?, ?, ?, ?, ?, ?)",
-          [domainId, s.name, s.slug, s.gradeLevel, s.displayOrder, s.description]
+          "INSERT INTO mathSkills (domainId, name, slug, gradeLevel, displayOrder, description, prerequisiteSkillId) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          [domainId, s.name, s.slug, s.gradeLevel, s.displayOrder, s.description, prerequisiteId]
         );
         row = { id: result.insertId };
         counts.skills++;
