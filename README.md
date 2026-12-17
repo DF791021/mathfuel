@@ -1,6 +1,6 @@
 # MathFuel
 
-An adaptive math practice platform for Grade 1–2 students, featuring AI-powered hints, skill mastery tracking, and parent/teacher dashboards.
+An adaptive math practice platform for Grade 1–4 students, featuring AI-powered hints, skill mastery tracking, and parent/teacher dashboards.
 
 ## Features
 
