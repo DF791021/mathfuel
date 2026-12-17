@@ -177,9 +177,24 @@ export async function consentPermits(
 ): Promise<boolean> {
   try {
     if (!isRef(childRef) || !isScope(scope) || !isHash(currentNoticeHash) || !isTime(now)) return false;
-    const grants = await ledger.findGrants(childRef);
-    if (!current(grants.find(g => g.scope === "core_learning") ?? null, childRef, "core_learning", currentNoticeHash, now)) return false;
-    return scope === "core_learning" ||
-      current(grants.find(g => g.scope === scope) ?? null, childRef, scope, currentNoticeHash, now);
+    return consentGrantsPermit(await ledger.findGrants(childRef), childRef, scope, currentNoticeHash, now);
   } catch { return false; }
+}
+
+
+// Pure evaluator also used by the locked MySQL boundary; never substitute a
+// cached grant, user role, or family-link status for the current ledger snapshot.
+export function consentGrantsPermit(
+  grants: readonly ConsentGrant[], childRef: string, scope: ConsentScope,
+  noticeHash: string, now: number, guardianRef?: string
+): boolean {
+  if (!isRef(childRef) || !isScope(scope) || !isHash(noticeHash) || !isTime(now) ||
+      (guardianRef !== undefined && !isRef(guardianRef))) return false;
+  const core = grants.filter(g => g.scope === "core_learning");
+  if (core.length !== 1 || !isRef(core[0].guardianRef) || !current(core[0], childRef, "core_learning", noticeHash, now) ||
+      (guardianRef !== undefined && core[0].guardianRef !== guardianRef)) return false;
+  if (scope === "core_learning") return true;
+  const disclosure = grants.filter(g => g.scope === scope);
+  return disclosure.length === 1 && disclosure[0].guardianRef === core[0].guardianRef &&
+    current(disclosure[0], childRef, scope, noticeHash, now);
 }

@@ -83,3 +83,81 @@ test("core grant and separately granted disclosure must both be current; withdra
   assert.equal(await consentPermits(ledger,child,"optional_third_party_disclosure",hash,now),false);
   assert.equal(await consentPermits({findGrants:async()=>{throw Error("db down")}},child,"core_learning",hash,now),false);
 });
+
+import { ConsentEnrollment } from "../server/_core/consentEnrollment.ts";
+import { consentGrantsPermit } from "../server/_core/parentalConsent.ts";
+
+function enrollmentFixture() {
+  const accounts = new Map(), subjects = new Map(), challenges = new Map(), grants = new Map();
+  const parent = {id: 1, userType:"parent", role:"user"}, unrelated = {id: 2, userType:"parent", role:"user"};
+  let fenceState = "clear";
+  const directory = {
+    ensureGuardian: async (id, candidate) => { if (![1,2].includes(id)) return null; if(!accounts.has(id)) accounts.set(id,candidate); return accounts.get(id); },
+    findGuardian: async id => accounts.get(id) ?? null,
+    isBoundGuardian: async ref => [...accounts.values()].includes(ref),
+    ownsChild: async (ref, childRef) => subjects.get(childRef) === ref,
+  };
+  const ledger = {
+    insertChallenge: async c => { subjects.set(c.childRef,c.guardianRef); challenges.set(c.challengeId,c); },
+    findChallenge: async id => challenges.get(id) ?? null,
+    consumeAndGrant: async (r, until) => {
+      if(!challenges.delete(r.challengeId))return false;
+      grants.set(r.childRef, [...(grants.get(r.childRef)??[]).filter(g=>g.scope!==r.scope),
+        {...r,validUntil:until,withdrawnAt:null}]); return true;
+    },
+    findGrants: async ref => grants.get(ref)??[],
+    withdraw: async (ref,c,s,at) => {
+      if(subjects.get(c)!==ref)return false;
+      for(const [id,ch] of challenges) if(ch.childRef===c&&(s==="core_learning"||ch.scope===s))challenges.delete(id);
+      grants.set(c,(grants.get(c)??[]).map(g=>s==="core_learning"||g.scope===s?{...g,withdrawnAt:at}:g));return true;
+    },
+  };
+  const enrollment = new ConsentEnrollment(directory, ledger, verifier,
+    {status: async () => {if(fenceState==="throw")throw Error("registry unavailable");return fenceState;}},
+    "Fictional notice: core learning; optional disclosure is separate.");
+  return {enrollment,parent,unrelated,accounts,ledger,challenges,subjects,setFence: v=>{fenceState=v;}};
+}
+
+test("enrollment mints opaque child references and binds them to the authenticated guardian, never a self-asserted role", async () => {
+  const f=enrollmentFixture();
+  for(const actor of [null,{id:1,userType:"student",role:"user"},{id:1,userType:"parent",role:"admin"},{id:91,userType:"parent",role:"user"}])
+    assert.equal(await f.enrollment.beginNewChild(actor,now),null);
+  const childA=await f.enrollment.beginNewChild(f.parent,now);
+  const childB=await f.enrollment.beginNewChild(f.parent,now);
+  assert(childA && childB);
+  assert.notEqual(childA.childRef,childB.childRef);
+  assert.equal(childA.guardianRef,childB.guardianRef);
+  assert.equal(childA.noticeHash,hash);
+  assert.equal(await f.enrollment.beginForChild(f.unrelated,childA.childRef,"core_learning",now),null);
+  assert.equal(await f.enrollment.beginForChild(f.parent,childB.childRef,"optional_third_party_disclosure",now),null);
+  assert.equal(await f.enrollment.acceptProviderCallback(childA.challengeId,token(childA,{guardianVerified:false}),now),false);
+  assert.equal(await f.enrollment.acceptProviderCallback(childA.challengeId,token(childA),now),true);
+  assert.equal(await f.enrollment.acceptProviderCallback(childA.challengeId,token(childA),now),false);
+  assert(await f.enrollment.beginForChild(f.parent,childA.childRef,"optional_third_party_disclosure",now));
+});
+test("unbound challenges, deleted subjects, outage and unauthorized withdrawal fail closed", async () => {
+  const f=enrollmentFixture(), unbound=newConsentChallenge(randomUUID(),randomUUID(),"core_learning",hash,now);
+  await f.ledger.insertChallenge(unbound);
+  assert.equal(await f.enrollment.acceptProviderCallback(unbound.challengeId,token(unbound),now),false);
+  const c=await f.enrollment.beginNewChild(f.parent,now);assert(c);
+  for(const state of ["suppressed","unavailable","throw",false]) {
+    f.setFence(state);
+    assert.equal(await f.enrollment.beginNewChild(f.parent,now),null);
+    assert.equal(await f.enrollment.beginForChild(f.parent,c.childRef,"core_learning",now),null);
+    assert.equal(await f.enrollment.acceptProviderCallback(c.challengeId,token(c),now),false);
+  }
+  assert.equal(await f.enrollment.withdraw(f.unrelated,c.childRef,"core_learning",now),false);
+  // Withdrawal still works when the external restoration fence is unavailable.
+  assert.equal(await f.enrollment.withdraw(f.parent,c.childRef,"core_learning",now),true);
+  f.setFence("clear");
+  assert.equal(await f.enrollment.acceptProviderCallback(c.challengeId,token(c),now),false);
+});
+test("locked grant evaluator rejects mismatched guardians, duplicate grants, stale grants and incomplete disclosure scope", () => {
+  const core={guardianRef:guardian,childRef:child,scope:"core_learning",noticeHash:hash,verifiedAt:now-10,validUntil:now+500,withdrawnAt:null};
+  const opt={...core,scope:"optional_third_party_disclosure"};
+  assert(consentGrantsPermit([core,opt],child,"optional_third_party_disclosure",hash,now,guardian));
+  assert(!consentGrantsPermit([core],child,"core_learning",hash,now,randomUUID()));
+  assert(!consentGrantsPermit([core,core],child,"core_learning",hash,now,guardian));
+  assert(!consentGrantsPermit([core,{...opt,guardianRef:randomUUID()}],child,"optional_third_party_disclosure",hash,now,guardian));
+  assert(!consentGrantsPermit([core],child,"optional_third_party_disclosure",hash,now,guardian));
+});

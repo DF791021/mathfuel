@@ -2,11 +2,22 @@
 // SQL in docs/sql/parental-consent-ledger.sql is for isolated CI/review only;
 // production requires a reviewed migration, retention/deletion and access policy.
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
+import { consentGrantsPermit } from "./parentalConsent.ts";
+import { suppressionClear } from "./consentEnrollment.ts";
+import type { ConsentSuppressionFence } from "./consentEnrollment.ts";
 import type { ConsentChallenge, ConsentGrant, ConsentLedger, ConsentScope, VerifiedReceipt } from "./parentalConsent.js";
 
 type ChallengeRow = RowDataPacket & ConsentChallenge & { state: "pending" | "used" | "cancelled" };
 type GrantRow = RowDataPacket & ConsentGrant;
 type SubjectRow = RowDataPacket & { guardianRef: string };
+type AccountRow = RowDataPacket & { accountId: number };
+type ChildRow = RowDataPacket & { childRef: string };
+export type ConsentAuthorization<T> = { allowed: true; value: T } | { allowed: false };
+const validId = (id: number) => Number.isSafeInteger(id) && id > 0;
+const validRef = (ref: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(ref);
+const mapGrant = (g: GrantRow): ConsentGrant => ({ childRef:g.childRef, scope:g.scope, guardianRef:g.guardianRef,
+  noticeHash:g.noticeHash, verifiedAt:Number(g.verifiedAt), validUntil:Number(g.validUntil),
+  withdrawnAt:g.withdrawnAt === null ? null : Number(g.withdrawnAt) });
 
 export class MysqlConsentLedger implements ConsentLedger {
   private readonly pool: Pool;
@@ -98,9 +109,95 @@ export class MysqlConsentLedger implements ConsentLedger {
     const [rows] = await this.pool.execute<GrantRow[]>(
       "SELECT childRef,scope,guardianRef,noticeHash,verifiedAt,validUntil,withdrawnAt FROM consentGrants WHERE childRef=?",
       [childRef]);
-    return rows.map(g => ({ childRef:g.childRef, scope:g.scope, guardianRef:g.guardianRef,
-      noticeHash:g.noticeHash, verifiedAt:Number(g.verifiedAt), validUntil:Number(g.validUntil),
-      withdrawnAt:g.withdrawnAt === null ? null : Number(g.withdrawnAt) }));
+    return rows.map(mapGrant);
+  }
+
+  private async lockSubject(conn: PoolConnection, childRef: string): Promise<string | null> {
+    const [rows] = await conn.execute<SubjectRow[]>(
+      "SELECT guardianRef FROM consentSubjects WHERE childRef=? FOR UPDATE", [childRef]);
+    return rows.length === 1 ? rows[0].guardianRef : null;
+  }
+
+  private async lockGuardianAccount(conn: PoolConnection, guardianRef: string) {
+    const [rows] = await conn.execute<AccountRow[]>(
+      "SELECT a.accountId FROM consentGuardianAccounts a JOIN users u ON u.id=a.accountId WHERE a.guardianRef=? AND u.userType='parent' AND u.role='user' FOR UPDATE",
+      [guardianRef]);
+    return rows.length === 1 ? Number(rows[0].accountId) : null;
+  }
+
+  private async lockedGrantPermits(conn: PoolConnection, childRef: string, guardianRef: string,
+    scope: ConsentScope, noticeHash: string, fence: ConsentSuppressionFence, now: number) {
+    const [rows] = await conn.execute<GrantRow[]>(
+      "SELECT childRef,scope,guardianRef,noticeHash,verifiedAt,validUntil,withdrawnAt FROM consentGrants WHERE childRef=? FOR UPDATE",[childRef]);
+    return consentGrantsPermit(rows.map(mapGrant), childRef, scope, noticeHash, now, guardianRef) &&
+      await suppressionClear(fence, childRef);
+  }
+
+  // SERVER CONTEXT ONLY. Use the authenticated principal account ID, never
+  // a browser-provided guardian account ID. This lock serializes SQL operations
+  // with callback/withdrawal on the same subject; the operation must use only
+  // this transaction connection, not another pool, and must not send network
+  // messages. Application/dashboard authorization remains independently required.
+  async withGuardianConsent<T>(accountId: number, childRef: string, scope: ConsentScope,
+    noticeHash: string, fence: ConsentSuppressionFence,
+    operation: (conn: PoolConnection, childRef: string) => Promise<T>,
+    now = Math.floor(Date.now()/1000)): Promise<ConsentAuthorization<T>> {
+    if (!validId(accountId) || !validRef(childRef)) return { allowed: false };
+    try {
+      return await this.tx<ConsentAuthorization<T>>(async conn => {
+        const guardianRef = await this.lockSubject(conn, childRef);
+        if (!guardianRef || await this.lockGuardianAccount(conn, guardianRef) !== accountId ||
+            !await this.lockedGrantPermits(conn, childRef, guardianRef, scope, noticeHash, fence, now))
+          return { allowed: false };
+        return { allowed: true, value: await operation(conn, childRef) };
+      });
+    } catch { return { allowed: false }; }
+  }
+
+  // The server's trusted account-creation callback must INSERT the new learner
+  // using this same connection, only after the core grant and suppression fence
+  // have passed. It receives no call at all on denial. No public signup is wired.
+  // Duplicate child/learner bindings or caller failures roll back the transaction.
+  async provisionLearnerAfterConsent(accountId: number, childRef: string, noticeHash: string,
+    fence: ConsentSuppressionFence, create: (conn: PoolConnection) => Promise<number>,
+    now = Math.floor(Date.now()/1000)): Promise<ConsentAuthorization<number>> {
+    return this.withGuardianConsent(accountId, childRef, "core_learning", noticeHash, fence, async conn => {
+      const [existing] = await conn.execute<ChildRow[]>(
+        "SELECT childRef FROM consentLearnerAccounts WHERE childRef=? FOR UPDATE",[childRef]);
+      if (existing.length) throw new Error("Learner already provisioned");
+      const learnerId = await create(conn);
+      if (!validId(learnerId) || learnerId === accountId) throw new Error("Invalid learner account");
+      const [learner] = await conn.execute<AccountRow[]>(
+        "SELECT id AS accountId FROM users WHERE id=? AND userType='student' AND role='user' FOR UPDATE",[learnerId]);
+      if (learner.length !== 1) throw new Error("Invalid learner account");
+      await conn.execute("INSERT INTO consentLearnerAccounts (childRef,learnerAccountId) VALUES (?,?)",[childRef,learnerId]);
+      return learnerId;
+    }, now);
+  }
+
+  // Learner subject is looked up from the authenticated account, never supplied
+  // as a client target. Recheck its binding and both account roles under lock.
+  async withLearnerConsent<T>(accountId: number, scope: ConsentScope, noticeHash: string,
+    fence: ConsentSuppressionFence, operation: (conn: PoolConnection, childRef: string) => Promise<T>,
+    now = Math.floor(Date.now()/1000)): Promise<ConsentAuthorization<T>> {
+    if (!validId(accountId)) return { allowed: false };
+    try {
+      return await this.tx<ConsentAuthorization<T>>(async conn => {
+        const [bindings] = await conn.execute<ChildRow[]>(
+          "SELECT childRef FROM consentLearnerAccounts WHERE learnerAccountId=?",[accountId]);
+        if (bindings.length !== 1) return { allowed: false };
+        const childRef = bindings[0].childRef;
+        const guardianRef = await this.lockSubject(conn, childRef);
+        if (!guardianRef || !await this.lockGuardianAccount(conn, guardianRef)) return { allowed: false };
+        const [currentBinding] = await conn.execute<ChildRow[]>(
+          "SELECT b.childRef FROM consentLearnerAccounts b JOIN users u ON u.id=b.learnerAccountId WHERE b.learnerAccountId=? AND b.childRef=? AND u.userType='student' AND u.role='user' FOR UPDATE",
+          [accountId,childRef]);
+        if (currentBinding.length !== 1 ||
+            !await this.lockedGrantPermits(conn, childRef, guardianRef, scope, noticeHash, fence, now))
+          return { allowed: false };
+        return { allowed: true, value: await operation(conn, childRef) };
+      });
+    } catch { return { allowed: false }; }
   }
 
   async withdraw(guardianRef: string, childRef: string, scope: ConsentScope, now: number): Promise<boolean> {

@@ -37,3 +37,17 @@ CREATE TABLE consentGrants (
   FOREIGN KEY (childRef) REFERENCES consentSubjects(childRef),
   FOREIGN KEY (receiptHash) REFERENCES consentReceipts(receiptHash)
 ) ENGINE=InnoDB;
+
+-- Authenticated account bindings; created only by the server. Opaque identity
+-- references still require access controls and an approved retention policy.
+CREATE TABLE consentGuardianAccounts (
+  accountId INT PRIMARY KEY,
+  guardianRef CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  FOREIGN KEY (accountId) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE consentLearnerAccounts (
+  childRef CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  learnerAccountId INT NOT NULL UNIQUE,
+  FOREIGN KEY (childRef) REFERENCES consentSubjects(childRef),
+  FOREIGN KEY (learnerAccountId) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

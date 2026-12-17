@@ -5,6 +5,8 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createPool } from "mysql2/promise";
 import { MysqlConsentLedger } from "../server/_core/mysqlConsentLedger.ts";
+import { MysqlConsentDirectory } from "../server/_core/mysqlConsentDirectory.ts";
+import { ConsentEnrollment } from "../server/_core/consentEnrollment.ts";
 import { acceptVerifiedConsent, consentNoticeHash, consentPermits, newConsentChallenge, trustedVerifier } from "../server/_core/parentalConsent.ts";
 import { accountsAllowed } from "../server/_core/accountPrivacy.ts";
 import { disposableCiMysqlOptions, assertDisposableCiMysql } from "./disposable-ci-mysql.mjs";
@@ -37,7 +39,7 @@ const permits = scope => consentPermits(ledger,child,scope,hash,now);
 try {
   await assertDisposableCiMysql(pool);
   // Never execute DDL against pre-existing consent tables.
-  const [[existing]] = await pool.query("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('consentSubjects','consentGrants','consentChallenges','consentReceipts')");
+  const [[existing]] = await pool.query("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('consentSubjects','consentGrants','consentChallenges','consentReceipts','consentGuardianAccounts','consentLearnerAccounts')");
   assert.equal(Number(existing.n),0);
   const ddl = await readFile(new URL("../docs/sql/parental-consent-ledger.sql",import.meta.url),"utf8");
   for (const sql of ddl.replace(/^--.*$/gm,"").split(";").map(x=>x.trim()).filter(Boolean)) await pool.query(sql);
@@ -78,6 +80,82 @@ try {
   assert.equal(await permits("core_learning"),true);
   assert.equal(await permits("optional_third_party_disclosure"),false);
   pass("withdrawal cancels pending callbacks, renewal does not resurrect disclosure, notice changes deny");
+  // Full synthetic identity-binding lifecycle against migrated users + actual ledger.
+  const directory = new MysqlConsentDirectory(pool);
+  let fenceState = "clear";
+  const fence = {status:async () => {if(fenceState==="throw")throw Error("offline");return fenceState;}};
+  const enrollment = new ConsentEnrollment(directory,ledger,verifier,fence,"Synthetic test notice v1; optional disclosure independent");
+  async function fixtureAccount(type, connection=pool) {
+    const [result] = await connection.execute("INSERT INTO users (openId,name,userType,role) VALUES (?,?,?,'user')",
+      ["consent-ci-"+randomUUID(),"Fictional Consent QA",type]);
+    return {id:Number(result.insertId),userType:type,role:"user"};
+  }
+  const guardianAccount=await fixtureAccount("parent"), unrelatedAccount=await fixtureAccount("parent"),
+    studentAccount=await fixtureAccount("student");
+  assert.equal(await enrollment.beginNewChild(studentAccount,now),null);
+  assert.equal(await enrollment.beginNewChild({...studentAccount,userType:"parent"},now),null);
+  const binding=await enrollment.beginNewChild(guardianAccount,now);
+  assert(binding);
+  const sibling=await enrollment.beginNewChild(guardianAccount,now);
+  assert(sibling && sibling.childRef!==binding.childRef && sibling.guardianRef===binding.guardianRef);
+  assert.equal(await enrollment.beginForChild(unrelatedAccount,binding.childRef,"core_learning",now),null);
+  assert.equal(await enrollment.beginForChild(guardianAccount,binding.childRef,"optional_third_party_disclosure",now),null);
+  const readGuardian=(account=guardianAccount,scope="core_learning",notice=hash)=>ledger.withGuardianConsent(account.id,binding.childRef,scope,notice,fence,async()=> "authorized",now);
+  let created=0;
+  const createLearner=async conn=>{created++;return (await fixtureAccount("student",conn)).id;};
+  const provision=()=>ledger.provisionLearnerAfterConsent(guardianAccount.id,binding.childRef,hash,fence,createLearner,now);
+  assert.deepEqual(await readGuardian(),{allowed:false});
+  assert.deepEqual(await provision(),{allowed:false});
+  assert.equal(created,0);
+  assert.equal(await enrollment.acceptProviderCallback(binding.challengeId,proof(binding,randomUUID(),{guardianVerified:false}),now),false);
+  assert.equal(await enrollment.acceptProviderCallback(binding.challengeId,proof(binding),now),true);
+  assert.deepEqual(await readGuardian(),{allowed:true,value:"authorized"});
+  assert.deepEqual(await readGuardian(unrelatedAccount),{allowed:false});
+  assert.deepEqual(await readGuardian(guardianAccount,"optional_third_party_disclosure"),{allowed:false});
+  assert.deepEqual(await readGuardian(guardianAccount,"core_learning",consentNoticeHash("changed")),{allowed:false});
+  const learner=await provision();assert(learner.allowed);assert.equal(created,1);
+  assert.deepEqual(await provision(),{allowed:false});assert.equal(created,1);
+  const readLearner=(id=learner.value,scope="core_learning")=>ledger.withLearnerConsent(id,scope,hash,fence,async(_conn,ref)=>ref,now);
+  assert.deepEqual(await readLearner(),{allowed:true,value:binding.childRef});
+  assert.deepEqual(await readLearner(studentAccount.id),{allowed:false});
+  assert.deepEqual(await readLearner(guardianAccount.id),{allowed:false});
+  pass("authenticated guardian binding, no pre-consent child provisioning, atomic one learner per subject, unrelated accounts denied");
+  for(const state of ["suppressed","unavailable","throw"]) {
+    fenceState=state;
+    assert.deepEqual(await readGuardian(),{allowed:false});
+    assert.deepEqual(await readLearner(),{allowed:false});
+  }
+  fenceState="clear";
+  const disclosure=await enrollment.beginForChild(guardianAccount,binding.childRef,"optional_third_party_disclosure",now);
+  assert(disclosure && await enrollment.acceptProviderCallback(disclosure.challengeId,proof(disclosure),now));
+  assert.deepEqual(await readLearner(learner.value,"optional_third_party_disclosure"),{allowed:true,value:binding.childRef});
+  await pool.execute("UPDATE users SET userType='teacher' WHERE id=?",[guardianAccount.id]);
+  assert.deepEqual(await readGuardian(),{allowed:false});
+  assert.deepEqual(await readLearner(),{allowed:false});
+  await pool.execute("UPDATE users SET userType='parent' WHERE id=?",[guardianAccount.id]);
+  pass("independent disclosure, suppression registry unavailable or denied, live account roles rechecked inside transaction");
+
+  // Hold an authorized operation while withdrawal competes for the same
+  // subject lock. Withdrawal must serialize behind the SQL operation.
+  let enter, release;
+  const entered=new Promise(resolve=>{enter=resolve;});
+  const unblock=new Promise(resolve=>{release=resolve;});
+  const holder=ledger.withGuardianConsent(guardianAccount.id,binding.childRef,"core_learning",hash,fence,async()=>{
+    enter();await unblock;return "locked";
+  },now);
+  await Promise.race([entered,holder.then(()=>{throw Error("authorization unexpectedly ended before transaction lock");})]);
+  let withdrew=false;
+  const withdrawal=enrollment.withdraw(guardianAccount,binding.childRef,"core_learning",now).then(result=>{withdrew=true;return result;});
+  try {
+    await new Promise(resolve=>setTimeout(resolve,100));
+    assert.equal(withdrew,false,"withdrawal cannot complete while the subject transaction is active");
+  } finally {release();}
+  assert.deepEqual(await holder,{allowed:true,value:"locked"});
+  assert.equal(await withdrawal,true);
+  assert.deepEqual(await readGuardian(),{allowed:false});
+  assert.deepEqual(await readLearner(),{allowed:false});
+  assert.deepEqual(await readLearner(learner.value,"optional_third_party_disclosure"),{allowed:false});
+  pass("transactional permission gate serializes local withdrawal; all subsequent learner/guardian access denied");
   assert.equal(accountsAllowed({...env,VERCEL_ENV:"production",MATHCOOL_RELEASE:"1"}),false);
   pass("production account guard remains closed with consent architecture present");
   console.log("CONSENT_MYSQL_INTEGRATION_PASS");
