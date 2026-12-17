@@ -1,3 +1,4 @@
+import { MathCoolGuide } from "@/components/MathCool";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -22,7 +23,12 @@ export default function DiscoveryWorkshop() {
           <nav className="mf-header-nav" aria-label="Workshop navigation"><span className="ow-discovery-label">Explore when you’re ready</span><Link href="/" className="mf-header-link">MathFuel home</Link></nav>
         </div>
       </header>
-      <main className="ow-shell ow-main">{opened ? <OpenWorkshop /> : <WorkshopDoor onOpen={() => setOpened(true)} />}</main>
+      <main className="ow-shell ow-main">
+        {import.meta.env.MF_ROVER_PREVIEW && (
+          <MathCoolGuide key={opened ? "inside" : "door"} context={opened ? "workshop" : "workshop-door"} />
+        )}
+        {opened ? <OpenWorkshop /> : <WorkshopDoor onOpen={() => setOpened(true)} />}
+      </main>
     </div>
   );
 }

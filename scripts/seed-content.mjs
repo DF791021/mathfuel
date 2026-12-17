@@ -1,13 +1,8 @@
-import mysql from 'mysql2/promise';
+import { assertDisposableCiMysql } from "./disposable-ci-mysql.mjs";
+import { buildProgression } from "./curriculum-progression.mjs";
+import { pathToFileURL } from "node:url";
 
-const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) {
-  console.error('DATABASE_URL not set');
-  process.exit(1);
-}
-
-const conn = await mysql.createConnection(DATABASE_URL);
-
+// The existing reviewed curriculum is intentionally kept unchanged.
 // ============================================================================
 // DOMAINS
 // ============================================================================
@@ -20,17 +15,6 @@ const domains = [
   { name: "Geometry", slug: "geometry", icon: "📐", displayOrder: 6, gradeLevel: 1, description: "Identify and describe shapes" },
   { name: "Word Problems", slug: "word-problems", icon: "📖", displayOrder: 7, gradeLevel: 1, description: "Solve real-world math stories" },
 ];
-
-console.log('Seeding domains...');
-const domainIds = {};
-for (const d of domains) {
-  const [result] = await conn.execute(
-    `INSERT INTO mathDomains (name, slug, icon, displayOrder, gradeLevel, description) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)`,
-    [d.name, d.slug, d.icon, d.displayOrder, d.gradeLevel, d.description]
-  );
-  domainIds[d.slug] = result.insertId || (await conn.execute(`SELECT id FROM mathDomains WHERE slug = ?`, [d.slug]))[0][0].id;
-  console.log(`  ✓ ${d.name} (id: ${domainIds[d.slug]})`);
-}
 
 // ============================================================================
 // SKILLS
@@ -74,18 +58,6 @@ const skills = [
   { domain: "word-problems", name: "Subtraction Stories", slug: "subtraction-stories", gradeLevel: 1, displayOrder: 2, description: "Solve word problems using subtraction" },
   { domain: "word-problems", name: "Mixed Stories", slug: "mixed-stories", gradeLevel: 2, displayOrder: 3, description: "Choose addition or subtraction to solve" },
 ];
-
-console.log('\nSeeding skills...');
-const skillIds = {};
-for (const s of skills) {
-  const domainId = domainIds[s.domain];
-  const [result] = await conn.execute(
-    `INSERT INTO mathSkills (domainId, name, slug, gradeLevel, displayOrder, description) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)`,
-    [domainId, s.name, s.slug, s.gradeLevel, s.displayOrder, s.description]
-  );
-  skillIds[s.slug] = result.insertId || (await conn.execute(`SELECT id FROM mathSkills WHERE slug = ?`, [s.slug]))[0][0].id;
-  console.log(`  ✓ ${s.name} (id: ${skillIds[s.slug]})`);
-}
 
 // ============================================================================
 // PROBLEMS - Comprehensive seed for each skill
@@ -277,23 +249,146 @@ const problems = {
   ],
 };
 
-console.log('\nSeeding problems...');
-let totalProblems = 0;
-for (const [skillSlug, probs] of Object.entries(problems)) {
-  const skillId = skillIds[skillSlug];
-  if (!skillId) {
-    console.error(`  ✗ Skill not found: ${skillSlug}`);
-    continue;
+
+const progression = buildProgression();
+domains.push(...progression.domains);
+skills.push(...progression.skills);
+Object.assign(problems, progression.problems);
+
+// Only explicit staging execution is supported. No implicit application startup
+// writes, no schema DDL, no destructive operations, and no administrator account.
+const STAGING_DATABASE = "mathfuel_staging";
+const LOCK = "mathfuel-curriculum-content-v1";
+export const curriculumCounts = Object.freeze({
+  domains: domains.length,
+  skills: skills.length,
+  problems: Object.values(problems).reduce((sum, entries) => sum + entries.length, 0),
+});
+
+export function verifiedStagingConnectionOptions(databaseUrl) {
+  if (!databaseUrl) throw new Error("DATABASE_URL must be provided");
+  let parsed, tls;
+  try {
+    parsed = new URL(databaseUrl);
+    tls = JSON.parse(parsed.searchParams.get("ssl") ?? "null");
+  } catch {
+    throw new Error("A valid MySQL URL with explicit TLS options is required");
   }
-  for (const p of probs) {
-    await conn.execute(
-      `INSERT INTO mathProblems (skillId, problemType, difficulty, questionText, correctAnswer, answerType, choices, explanation, hintSteps, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [skillId, p.problemType, p.difficulty, p.questionText, p.correctAnswer, p.answerType, p.choices, p.explanation, p.hintSteps, p.tags]
-    );
-    totalProblems++;
+  if (parsed.hash || [...parsed.searchParams.keys()].some(key => !["ssl", "charset"].includes(key)) ||
+      parsed.searchParams.getAll("ssl").length !== 1) {
+    throw new Error("Unapproved database URL options");
   }
-  console.log(`  ✓ ${skillSlug}: ${probs.length} problems`);
+  if (parsed.protocol !== "mysql:" || decodeURIComponent(parsed.pathname.slice(1)) !== STAGING_DATABASE) {
+    throw new Error("Refusing to seed a database other than mathfuel_staging");
+  }
+  if (!tls || typeof tls !== "object" || tls.rejectUnauthorized === false ||
+      !(typeof tls.ca === "string" ? tls.ca.includes("BEGIN CERTIFICATE") :
+        Array.isArray(tls.ca) && tls.ca.length > 0 && tls.ca.every(ca => typeof ca === "string" && ca.includes("BEGIN CERTIFICATE")))) {
+    throw new Error("Refusing to seed without the pinned certificate authority");
+  }
+  if (!parsed.username || /^(root|admin|administrator|mysql)$/i.test(decodeURIComponent(parsed.username))) {
+    throw new Error("Use a restricted staging credential, never an administrator");
+  }
+  return { uri: databaseUrl, timezone: "Z", ssl: { ...tls, rejectUnauthorized: true } };
 }
 
-console.log(`\nSeeding complete! ${totalProblems} problems created across ${Object.keys(skillIds).length} skills.`);
-await conn.end();
+export async function seedCurriculum(conn, mode = "staging") {
+  if (mode === "ci") {
+    await assertDisposableCiMysql(conn); // Explicit loopback fixture only, not a network database.
+  } else if (mode === "staging") {
+    const [[selected]] = await conn.query("SELECT DATABASE() AS databaseName");
+    if (selected?.databaseName !== STAGING_DATABASE) throw new Error("Wrong database");
+    const [[tls]] = await conn.query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+    if (!tls?.Value) throw new Error("TLS session required");
+  } else throw new Error("Unapproved seed mode");
+  const [[lock]] = await conn.execute("SELECT GET_LOCK(?, 15) AS acquired", [LOCK]);
+  if (Number(lock?.acquired) !== 1) throw new Error("Could not acquire curriculum lock");
+  const counts = { domains: 0, skills: 0, problems: 0 };
+  let inTransaction = false;
+  try {
+    await conn.beginTransaction();
+    inTransaction = true;
+    const domainIds = new Map();
+    const skillIds = new Map();
+    for (const d of domains) {
+      let [[row]] = await conn.execute("SELECT id FROM mathDomains WHERE slug = ?", [d.slug]);
+      if (!row) {
+        const [result] = await conn.execute(
+          "INSERT INTO mathDomains (name, slug, icon, displayOrder, gradeLevel, description) VALUES (?, ?, ?, ?, ?, ?)",
+          [d.name, d.slug, d.icon, d.displayOrder, d.gradeLevel, d.description]
+        );
+        row = { id: result.insertId };
+        counts.domains++;
+      }
+      domainIds.set(d.slug, row.id);
+    }
+    for (const s of skills) {
+      const domainId = domainIds.get(s.domain);
+      if (!domainId) throw new Error("Curriculum domain missing");
+      let [[row]] = await conn.execute("SELECT id FROM mathSkills WHERE slug = ?", [s.slug]);
+      if (!row) {
+        const prerequisiteId = s.prerequisite ? skillIds.get(s.prerequisite) : null;
+        if (s.prerequisite && !prerequisiteId) throw new Error("Curriculum prerequisite must precede its dependent skill");
+        const [result] = await conn.execute(
+          "INSERT INTO mathSkills (domainId, name, slug, gradeLevel, displayOrder, description, prerequisiteSkillId) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          [domainId, s.name, s.slug, s.gradeLevel, s.displayOrder, s.description, prerequisiteId]
+        );
+        row = { id: result.insertId };
+        counts.skills++;
+      }
+      skillIds.set(s.slug, row.id);
+    }
+    for (const [slug, entries] of Object.entries(problems)) {
+      const skillId = skillIds.get(slug);
+      if (!skillId) throw new Error("Curriculum skill missing");
+      for (const p of entries) {
+        const [[existing]] = await conn.execute(
+          "SELECT id FROM mathProblems WHERE skillId = ? AND BINARY questionText = BINARY ? LIMIT 1",
+          [skillId, p.questionText]
+        );
+        if (existing) continue; // Preserve prior content and learner statistics.
+        await conn.execute(
+          "INSERT INTO mathProblems (skillId, problemType, difficulty, questionText, correctAnswer, answerType, choices, explanation, hintSteps, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [skillId, p.problemType, p.difficulty, p.questionText, p.correctAnswer, p.answerType, p.choices, p.explanation, p.hintSteps, p.tags]
+        );
+        counts.problems++;
+      }
+    }
+    await conn.commit();
+    inTransaction = false;
+    return { ...counts, expected: curriculumCounts };
+  } catch (error) {
+    if (inTransaction) await conn.rollback();
+    throw error;
+  } finally {
+    await conn.execute("SELECT RELEASE_LOCK(?)", [LOCK]);
+  }
+}
+
+async function main() {
+  if (process.argv.length !== 3 || process.argv[2] !== "--staging") {
+    throw new Error("Explicit --staging flag required");
+  }
+  if (process.env.VERCEL_ENV === "production" || process.env.RAILWAY_ENVIRONMENT_NAME === "production") {
+    throw new Error("Refusing to execute in production");
+  }
+  const options = verifiedStagingConnectionOptions(process.env.DATABASE_URL);
+  const { createConnection } = await import("mysql2/promise");
+  const conn = await createConnection(options);
+  try {
+    const first = await seedCurriculum(conn);
+    const second = await seedCurriculum(conn);
+    if (second.domains || second.skills || second.problems) throw new Error("Repeatability check failed");
+    console.log("Staging curriculum seed verified:", JSON.stringify({ first, repeat: second }));
+  } finally {
+    await conn.end();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    // Driver errors may contain SQL values or connection details; never log them.
+    console.error("Staging curriculum initialization failed:", error?.code ?? "validation_or_database_error");
+    process.exitCode = 1;
+  });
+}

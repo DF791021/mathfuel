@@ -27,45 +27,37 @@ export const parentRouter = router({
       });
     }
 
-    // Check for existing active (unused, unexpired) code
-    const existingCodes = await db.getStudentInviteCodes(ctx.user.id);
-    const now = new Date();
-    const activeCode = existingCodes.find(
-      (c) => !c.usedBy && c.expiresAt > now
-    );
-
-    if (activeCode) {
-      return {
-        code: activeCode.code,
-        expiresAt: activeCode.expiresAt,
-        isExisting: true,
-      };
-    }
-
-    // Generate a new code valid for 7 days
-    const code = generateInviteCode();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    await db.createInviteCode(ctx.user.id, code, expiresAt);
-
-    return {
-      code,
-      expiresAt,
-      isExisting: false,
-    };
+    return db.getOrCreateStudentInvite(ctx.user.id, generateInviteCode(), new Date(Date.now() + 24 * 60 * 60 * 1000));
   }),
+
+  getMyParents: protectedProcedure.query(async ({ ctx }) => {
+    if (ctx.user.userType !== "student") throw new TRPCError({ code: "FORBIDDEN" });
+    return db.getStudentParentSummaries(ctx.user.id);
+  }),
+
+  cancelMyInvites: protectedProcedure.mutation(async ({ ctx }) => {
+    if (ctx.user.userType !== "student") throw new TRPCError({ code: "FORBIDDEN" });
+    if (!await db.cancelStudentInvites(ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN" });
+    return { success: true };
+  }),
+
+  disconnectParent: protectedProcedure.input(z.object({ parentId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.user.userType !== "student" || !await db.cancelStudentInvites(ctx.user.id, input.parentId))
+        throw new TRPCError({ code: "FORBIDDEN" });
+      return { success: true };
+    }),
 
   // ── Get student's active invite codes ──
   getMyInviteCodes: protectedProcedure.query(async ({ ctx }) => {
+    if (ctx.user.userType !== "student") throw new TRPCError({ code: "FORBIDDEN", message: "Only students can view their invite codes." });
     const codes = await db.getStudentInviteCodes(ctx.user.id);
     const now = new Date();
-    return codes.map((c) => ({
+    return codes.filter(c => !c.usedBy && c.expiresAt > now).map((c) => ({
       id: c.id,
       code: c.code,
       expiresAt: c.expiresAt,
       isActive: !c.usedBy && c.expiresAt > now,
-      usedBy: c.usedBy,
-      usedAt: c.usedAt,
     }));
   }),
 
@@ -75,9 +67,10 @@ export const parentRouter = router({
       z.object({
         code: z
           .string()
-          .min(1)
-          .transform((s) => s.toUpperCase().trim()),
-        relationship: z.string().default("parent"),
+          .trim()
+          .toUpperCase()
+          .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/, "Enter the six-character invite code."),
+        relationship: z.string().trim().min(1).max(50).default("parent"),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -89,62 +82,15 @@ export const parentRouter = router({
         });
       }
 
-      // Look up the code
-      const inviteCode = await db.getInviteCodeByCode(input.code);
-      if (!inviteCode) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Invalid invite code. Please check and try again.",
-        });
+      const result = await db.redeemParentInviteAtomically(ctx.user.id, input.code, input.relationship);
+      if (result.status === "throttled") throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many attempts. Try again in 15 minutes." });
+      if (result.status === "invalid") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The invite code is invalid, expired or already used. Ask your child for a new code." });
       }
-
-      // Check if already used
-      if (inviteCode.usedBy) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "This invite code has already been used.",
-        });
+      if (result.status === "already_linked") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "You are already linked to this student." });
       }
-
-      // Check if expired
-      if (inviteCode.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message:
-            "This invite code has expired. Ask your child to generate a new one.",
-        });
-      }
-
-      // Check if already linked
-      const existingLinks = await db.getParentStudents(ctx.user.id);
-      const alreadyLinked = existingLinks.some(
-        (l) => l.studentId === inviteCode.studentId
-      );
-      if (alreadyLinked) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "You are already linked to this student.",
-        });
-      }
-
-      // Link parent to student
-      await db.linkParentStudent(
-        ctx.user.id,
-        inviteCode.studentId,
-        input.relationship
-      );
-
-      // Mark invite code as used
-      await db.markInviteCodeUsed(inviteCode.id, ctx.user.id);
-
-      // Get the student info to return
-      const student = await db.getUserById(inviteCode.studentId);
-
-      return {
-        success: true,
-        studentName: student?.name ?? "Student",
-        studentId: inviteCode.studentId,
-      };
+      return { success: true, studentName: result.studentName, studentId: result.studentId };
     }),
 
   // ── Legacy: Link a child directly by ID (admin use) ──
@@ -155,24 +101,18 @@ export const parentRouter = router({
         relationship: z.string().default("parent"),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      const child = await db.getUserById(input.childId);
-      if (!child)
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Student not found",
-        });
-      await db.linkParentStudent(ctx.user.id, input.childId, input.relationship);
-      return { success: true };
+    .mutation(async () => {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Family access requires a student-issued invitation." });
     }),
 
   // ── Get linked children with progress summary ──
   getChildren: protectedProcedure.query(async ({ ctx }) => {
+    if (ctx.user.userType !== "parent") throw new TRPCError({ code: "FORBIDDEN", message: "Only parent accounts can view linked students." });
     const links = await db.getParentStudents(ctx.user.id);
     const children = [];
     for (const link of links) {
       const child = await db.getUserById(link.studentId);
-      if (child) {
+      if (child?.userType === "student") {
         const streak = await db.getStudentStreak(link.studentId);
         const mastery = await db.getStudentMastery(link.studentId);
         const recentSessions = await db.getStudentSessions(link.studentId, 5);
@@ -230,6 +170,7 @@ export const parentRouter = router({
   getChildProgress: protectedProcedure
     .input(z.object({ childId: z.number().int() }))
     .query(async ({ ctx, input }) => {
+      if (ctx.user.userType !== "parent") throw new TRPCError({ code: "FORBIDDEN", message: "Only a linked parent can view these results." });
       // Verify parent-child link
       const links = await db.getParentStudents(ctx.user.id);
       const isLinked = links.some((l) => l.studentId === input.childId);
@@ -268,8 +209,9 @@ export const parentRouter = router({
 
   // ── Unlink a child ──
   unlinkChild: protectedProcedure
-    .input(z.object({ childId: z.number().int() }))
+    .input(z.object({ childId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
+      if (ctx.user.userType !== "parent") throw new TRPCError({ code: "FORBIDDEN", message: "Only a linked parent can remove this connection." });
       const links = await db.getParentStudents(ctx.user.id);
       const isLinked = links.some((l) => l.studentId === input.childId);
       if (!isLinked)
@@ -282,3 +224,4 @@ export const parentRouter = router({
       return { success: true };
     }),
 });
+

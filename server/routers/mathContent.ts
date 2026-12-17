@@ -43,6 +43,9 @@ export const mathContentRouter = router({
       difficulty: z.number().int().min(1).max(5).optional(),
     }))
     .query(async ({ input }) => {
-      return db.getProblemsBySkill(input.skillId, input.difficulty);
+      const rows = await db.getProblemsBySkill(input.skillId, input.difficulty);
+      return rows.map(({ id, skillId, questionText, questionImage, problemType, difficulty, answerType, choices }) =>
+        ({ id, skillId, questionText, questionImage, problemType, difficulty, answerType, choices }));
     }),
 });
+

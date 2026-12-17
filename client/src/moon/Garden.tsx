@@ -1,3 +1,4 @@
+import { MathCoolGuide } from "@/components/MathCool";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -633,6 +634,7 @@ export default function Garden() {
     <div className="mg-page">
       <div className="mg-wrap">
         <GardenHeader home={raw ? "/dashboard" : "/explore"} />
+        <MathCoolGuide context="garden" />
         {seed === null ? (
           <>
             <GardenIntro onStart={setSeed} />

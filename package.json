@@ -10,11 +10,17 @@
     "check": "tsc --noEmit && tsc --project tsconfig.mysql.json",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:mathcool": "node --test scripts/mathCoolIntelligence.test.mjs scripts/parentalConsent.test.mjs",
+    "test:curriculum": "node --test scripts/seed-content.test.mjs",
+    "db:seed:staging": "node scripts/seed-content.mjs --staging",
+    "verify:staging-release": "node --import tsx scripts/verify-staging-release.mjs --staging",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "test:mysql": "tsx scripts/verify-missions-mysql.ts",
-    "test:mysql:shop": "tsx scripts/verify-shop-mysql.ts"
+    "test:mysql:shop": "tsx scripts/verify-shop-mysql.ts",
+    "test:mysql:consent": "node scripts/verify-consent-mysql.mjs",
+    "test:mysql:platform": "node --import tsx scripts/verify-staging-release.mjs --ci"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",
@@ -106,6 +112,7 @@
     "@types/bcryptjs": "^3.0.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/express": "4.17.21",
+    "@types/express-serve-static-core": "4.19.6",
     "@types/google.maps": "^3.58.1",
     "@types/node": "^24.7.0",
     "@types/nodemailer": "^7.0.5",
@@ -137,3 +144,4 @@
     }
   }
 }
+

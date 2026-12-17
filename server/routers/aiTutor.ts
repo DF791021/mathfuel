@@ -1,13 +1,15 @@
+import { TRPCError } from "@trpc/server";
+import { MATHCOOL_PERSONA } from "../../shared/mathCoolIntelligence.js";
 import { protectedProcedure, router } from "../_core/trpc.js";
 import { invokeLLM as callProvider } from "../_core/llm.js";
 
 import { z } from "zod";
 import * as db from "../db.js";
 
-// On preview, always use the existing lesson content. Do not send learner data outside MathFuel.
+// Until separate privacy review and approved consent, use curated local content everywhere.
 async function invokeLLM(input: Parameters<typeof callProvider>[0]) {
-  if (process.env.VERCEL_ENV === "preview") return { choices: [] };
-  return callProvider(input);
+  void input;
+  return { choices: [] };
 }
 
 /**
@@ -19,6 +21,9 @@ async function invokeLLM(input: Parameters<typeof callProvider>[0]) {
  */
 
 const SYSTEM_PROMPT = `You are MathCool, a warm and encouraging math tutor for children in Grades 1-2 (ages 6-8).
+
+PURPOSE: ${MATHCOOL_PERSONA.purpose}
+${MATHCOOL_PERSONA.teachingRules.map(rule => "- " + rule).join("\n")}
 
 RULES:
 - Use simple words a 6-year-old can read (no words over 3 syllables unless necessary)
@@ -273,14 +278,19 @@ Return ONLY the message text.`;
       comment: z.string().max(500).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      if (ctx.user.userType !== "student") throw new TRPCError({ code: "FORBIDDEN" });
+      if (input.sessionId !== undefined) {
+        const session = await db.getPracticeSession(input.sessionId);
+        if (!session || session.studentId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND" });
+      }
       const result = await db.submitAIFeedback({
         studentId: ctx.user.id,
         sessionId: input.sessionId ?? null,
         problemId: input.problemId ?? null,
         responseType: input.responseType,
         rating: input.rating,
-        aiResponseText: input.aiResponseText ?? null,
-        comment: input.comment ?? null,
+        aiResponseText: null,
+        comment: null,
       });
       return { success: true, id: result?.id ?? null };
     }),
@@ -290,6 +300,7 @@ Return ONLY the message text.`;
    */
   getFeedbackStats: protectedProcedure
     .query(async ({ ctx }) => {
+      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
       return db.getAIFeedbackStats();
     }),
 
@@ -299,7 +310,9 @@ Return ONLY the message text.`;
   getSessionFeedback: protectedProcedure
     .input(z.object({ sessionId: z.number().int() }))
     .query(async ({ ctx, input }) => {
-      return db.getAIFeedbackForSession(input.sessionId);
+      const session = await db.getPracticeSession(input.sessionId);
+      if (!session || session.studentId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND" });
+      return db.getAIFeedbackForSession(input.sessionId, ctx.user.id);
     }),
 });
 

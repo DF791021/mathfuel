@@ -1,4 +1,5 @@
 import { query } from "../shared/roverLab.js";
+import { isMathCoolEnabled } from "../shared/mathCoolRelease.js";
 import type express from "express";
 import { z } from "zod";
 import type { Build, Prediction, Experiment } from "../shared/roverLab.js";
@@ -102,7 +103,7 @@ export async function experiment({
 }
 
 export function registerRoverLab(app: express.Express) {
-  if (process.env.VERCEL_ENV !== "preview") return;
+  if (!isMathCoolEnabled(process.env)) return;
   // A read-only, reproducible experiment. Validate only named path parameters before
   // creating a database. No arbitrary SQL or caller-defined column names.
   app.get("/api/mathcool/predict/:runs/:test/:select", async (req, res) => {

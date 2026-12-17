@@ -1,3 +1,4 @@
+import { isMathCoolEnabled } from "../../shared/mathCoolRelease.js";
 import { MISSION_DEFINITIONS, type MissionOverview, type MissionSummary } from "../../shared/missions.js";
 import { listMissionRuns } from "./store.js";
 import { missionReadiness, summarizeMission } from "./engine.js";
@@ -5,7 +6,7 @@ import { missionReadiness, summarizeMission } from "./engine.js";
 export async function getMissionOverview(studentId: number, includeActiveRunIds = true): Promise<MissionOverview> {
   const runs = await listMissionRuns(studentId);
   return {
-    ...(process.env.VERCEL_ENV === "preview" ? { mathCool: true } : {}),
+    ...(isMathCoolEnabled(process.env) ? { mathCool: true } : {}),
     missions: MISSION_DEFINITIONS.map(mission => {
       const matching = runs.filter(run => run.missionId === mission.id);
       const summaries = matching.map(summarizeMission).filter((summary): summary is MissionSummary => summary !== null)

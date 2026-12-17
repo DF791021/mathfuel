@@ -21,12 +21,14 @@ export default function Login() {
   const loginMutation = trpc.auth.login.useMutation({
     onSuccess: () => {
       toast.success("Welcome back!");
-      navigate("/dashboard");
+      window.location.replace("/dashboard");
     },
     onError: (err) => {
       toast.error(err.message || "Login failed. Please try again.");
     },
   });
+
+  const accountPolicy = trpc.auth.getAccountPolicy.useQuery();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,6 +38,14 @@ export default function Login() {
     }
     loginMutation.mutate({ email: email.trim(), password });
   };
+
+  if (accountPolicy.data?.accountsEnabled !== true) return (
+    <main className="min-h-screen flex flex-col items-center justify-center p-8 text-center gap-5">
+      <h1 className="text-2xl font-bold">MathFuel guest access</h1>
+      <p>{accountPolicy.isLoading ? "Checking account availability…" : "Accounts are not currently available. You can explore MathFuel without signing in."}</p>
+      <Button onClick={() => navigate("/")}>Explore MathFuel</Button>
+    </main>
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-amber-50 flex flex-col">
@@ -206,3 +216,4 @@ export default function Login() {
     </div>
   );
 }
+

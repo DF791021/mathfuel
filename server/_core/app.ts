@@ -1,3 +1,4 @@
+import { accountsAllowed } from "./accountPrivacy.js";
 import { registerRoverLab } from "../roverLab.js";
 import { registerGoogleParent } from "./googleParent.js";
 import express from "express";
@@ -18,9 +19,13 @@ export function createApp() {
   registerRoverLab(app);
   // Stripe verifies the exact raw bytes signed by the sender.
   app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  app.use(express.json({ limit: "128kb" }));
+  app.use(express.urlencoded({ limit: "128kb", extended: true }));
 
+  app.use(["/api/google", "/api/oauth"], (_req, res, next) => {
+    if (!accountsAllowed() || process.env.VERCEL_ENV === "preview") { res.status(403).json({ error: "Account access is not enabled." }); return; }
+    next();
+  });
   registerGoogleParent(app);
   registerOAuthRoutes(app);
   app.use("/api/trpc", createExpressMiddleware({ router: appRouter, createContext }));
@@ -30,3 +35,4 @@ export function createApp() {
 
   return app;
 }
+

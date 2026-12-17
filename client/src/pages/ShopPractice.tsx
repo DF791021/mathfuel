@@ -1,3 +1,4 @@
+import { MathCoolGuide } from "@/components/MathCool";
 import {
   useEffect,
   useLayoutEffect,
@@ -183,6 +184,7 @@ export default function ShopPractice() {
             <span>10</span>
           </div>
         </section>
+        {import.meta.env.MF_ROVER_PREVIEW && <MathCoolGuide context="shop" />}
         {auth.loading ? (
           <LoadingPanel message="Checking your account…" />
         ) : auth.error ? (

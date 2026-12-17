@@ -1,0 +1,91 @@
+name: MathCool release checks
+on:
+  push:
+    branches: [feature/mathcool-intelligence-foundation]
+  pull_request:
+    branches: [feature/v3-learning-preview, develop/v3]
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@10.4.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test:mathcool
+      - run: node --test scripts/kidConsentSandbox.test.mjs scripts/mysql-identity.test.mjs scripts/consent-suppression.test.mjs
+      - run: pnpm test:curriculum
+      - run: pnpm test
+      - name: Build the preview
+        run: pnpm build
+        env:
+          VERCEL_ENV: preview
+      - name: Build release candidate with explicit production gate
+        run: pnpm build
+        env:
+          VERCEL_ENV: production
+          MATHCOOL_RELEASE: '1'
+  isolated-mysql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: test_root_not_a_secret
+          MYSQL_DATABASE: mathfuel_test_ci
+          MYSQL_USER: mf_test
+          MYSQL_PASSWORD: local_fixture_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      NODE_ENV: test
+      VERCEL_ENV: preview
+      MATHCOOL_RELEASE: '1'
+      DATABASE_URL: mysql://mf_test:local_fixture_only@127.0.0.1:3306/mathfuel_test_ci
+      MATHFUEL_TEST_DATABASE_NAME: mathfuel_test_ci
+      JWT_SECRET: fictional-ci-session-signing-key-only-not-production
+      VITE_APP_ID: mathfuel-ci
+      PUBLIC_APP_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@10.4.1
+      - run: pnpm install --frozen-lockfile
+      - name: Require authenticated MySQL TLS with positive and adversarial fixture servers
+        run: bash scripts/run-mysql-identity-ci.sh
+      - run: pnpm db:migrate
+      - run: pnpm test:mysql
+      - run: pnpm test:mysql:shop
+      - run: pnpm test:mysql:consent
+      - run: pnpm test:mysql:platform
+      - name: Representative mixed-family workload on disposable MySQL
+        run: node --import tsx scripts/verify-representative-workload.mjs
+      - name: Build browser acceptance candidate
+        run: pnpm exec vite build
+      - name: Install pinned browser test dependency in temporary runner directory
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mathfuel-browser" --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/mathfuel-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Authenticated browser acceptance in disposable CI MySQL
+        run: |
+          export MATHFUEL_PLAYWRIGHT_ENTRY="$RUNNER_TEMP/mathfuel-browser/node_modules/playwright/index.mjs"
+          node --import tsx scripts/verify-browser-acceptance.mjs
+

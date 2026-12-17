@@ -4,13 +4,14 @@ import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "path";
 import { defineConfig } from "vite";
+import { isMathCoolEnabled } from "./shared/mathCoolRelease.js";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
 
 const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime()];
 
 export default defineConfig({
-  define: { "import.meta.env.MF_ROVER_PREVIEW": JSON.stringify(process.env.VERCEL_ENV === "preview") },
+  define: { "import.meta.env.MF_ROVER_PREVIEW": JSON.stringify(isMathCoolEnabled(process.env)) },
   plugins: [
     ...plugins,
     process.env.VERCEL_ENV === "preview" && {
@@ -31,9 +32,8 @@ export default defineConfig({
           .replace("</head>", tags + "</head>");
       },
     },
-    // An unconfigured relative tracker URL resolves to a lesson's HTML on preview.
-    process.env.VERCEL_ENV === "preview" &&
-      (!process.env.VITE_ANALYTICS_ENDPOINT || !process.env.VITE_ANALYTICS_WEBSITE_ID) && {
+    // Never emit a broken tracker URL when analytics is not configured.
+    (!process.env.VITE_ANALYTICS_ENDPOINT || !process.env.VITE_ANALYTICS_WEBSITE_ID) && {
         name: "skip-unconfigured-preview-analytics",
         transformIndexHtml: {
           order: "pre",

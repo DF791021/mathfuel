@@ -16,24 +16,18 @@ vi.mock("./db", () => ({
   getAIFeedbackForSession: vi.fn().mockResolvedValue([
     {
       id: 1,
-      studentId: 1,
       sessionId: 100,
       problemId: 5,
       responseType: "hint",
       rating: "up",
-      aiResponseText: "Try counting on your fingers!",
-      comment: null,
       createdAt: new Date(),
     },
     {
       id: 2,
-      studentId: 1,
       sessionId: 100,
       problemId: 5,
       responseType: "explanation",
       rating: "down",
-      aiResponseText: "When we add 3 + 4...",
-      comment: null,
       createdAt: new Date(),
     },
   ]),
@@ -182,23 +176,26 @@ describe("AI Feedback Feature", () => {
 
   describe("getAIFeedbackForSession", () => {
     it("should return feedback entries for a specific session", async () => {
-      const feedback = await db.getAIFeedbackForSession(100);
+      const feedback = await db.getAIFeedbackForSession(100, 1);
 
-      expect(db.getAIFeedbackForSession).toHaveBeenCalledWith(100);
+      expect(db.getAIFeedbackForSession).toHaveBeenCalledWith(100, 1);
       expect(feedback).toHaveLength(2);
       expect(feedback[0].responseType).toBe("hint");
       expect(feedback[1].responseType).toBe("explanation");
     });
 
-    it("should include the AI response text in each entry", async () => {
-      const feedback = await db.getAIFeedbackForSession(100);
+    it("should omit raw AI response, comment and student identifiers", async () => {
+      const feedback = await db.getAIFeedbackForSession(100, 1);
 
-      expect(feedback[0].aiResponseText).toBe("Try counting on your fingers!");
-      expect(feedback[1].aiResponseText).toBe("When we add 3 + 4...");
+      for (const entry of feedback) {
+        expect(entry).not.toHaveProperty("aiResponseText");
+        expect(entry).not.toHaveProperty("comment");
+        expect(entry).not.toHaveProperty("studentId");
+      }
     });
 
     it("should include rating in each entry", async () => {
-      const feedback = await db.getAIFeedbackForSession(100);
+      const feedback = await db.getAIFeedbackForSession(100, 1);
 
       expect(feedback[0].rating).toBe("up");
       expect(feedback[1].rating).toBe("down");
@@ -259,3 +256,4 @@ describe("AI Feedback Feature", () => {
     });
   });
 });
+

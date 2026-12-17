@@ -75,7 +75,7 @@ export default function Signup() {
   const registerMutation = trpc.auth.register.useMutation({
     onSuccess: () => {
       toast.success("Account created! Welcome to MathFuel! 🚀");
-      navigate("/dashboard");
+      window.location.replace("/dashboard");
     },
     onError: (err) => {
       toast.error(err.message || "Registration failed. Please try again.");
@@ -86,6 +86,8 @@ export default function Signup() {
     setUserType(role);
     setStep("details");
   };
+
+  const accountPolicy = trpc.auth.getAccountPolicy.useQuery();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,8 +108,17 @@ export default function Signup() {
     });
   };
 
+  if (accountPolicy.data?.accountsEnabled !== true) return (
+    <main className="min-h-screen flex flex-col items-center justify-center p-8 text-center gap-5">
+      <h1 className="text-2xl font-bold">MathFuel guest access</h1>
+      <p>{accountPolicy.isLoading ? "Checking account availability…" : "Accounts are not currently available. You can explore MathFuel without signing in."}</p>
+      <Button onClick={() => navigate("/")}>Explore MathFuel</Button>
+    </main>
+  );
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-teal-50 flex flex-col">
+      <p className="relative z-10 px-4 py-2 bg-amber-50 text-amber-900 text-center text-sm">Test environment: use fictional names and @example.test email addresses only.</p>
       {/* Floating math symbols background */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none opacity-[0.04]">
         {["÷", "×", "+", "−", "=", "π", "∞", "%"].map((s, i) => (
@@ -388,3 +399,4 @@ export default function Signup() {
     </div>
   );
 }
+

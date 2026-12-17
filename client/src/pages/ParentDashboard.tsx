@@ -29,6 +29,20 @@ export default function ParentDashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [, navigate] = useLocation();
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const isParent = user?.userType === "parent";
+  const utils = trpc.useUtils();
+  const unlinkChild = trpc.parent.unlinkChild.useMutation({
+    onSuccess: async (_data, input) => {
+      setSelectedChildId(null);
+      setConfirmUnlink(false);
+      // Remove cached data for the disconnected account immediately.
+      utils.parent.getChildren.setData(undefined, children => children?.filter(child => child.id !== input.childId));
+      await utils.parent.getChildProgress.invalidate({ childId: input.childId });
+      await utils.parent.getMissionProgress.invalidate({ childId: input.childId });
+      await utils.parent.getChildren.invalidate();
+    },
+  });
 
   useEffect(() => { document.title = "Parent Dashboard - MathFuel"; }, []);
   useEffect(() => {
@@ -36,16 +50,19 @@ export default function ParentDashboard() {
   }, [authLoading, isAuthenticated]);
 
   const { data: children, isLoading: childrenLoading } = trpc.parent.getChildren.useQuery(undefined, {
-    enabled: isAuthenticated, refetchOnWindowFocus: false,
+    enabled: isAuthenticated && isParent, refetchOnWindowFocus: true,
   });
 
   const { data: childProgress, isLoading: progressLoading } = trpc.parent.getChildProgress.useQuery(
     { childId: selectedChildId! },
-    { enabled: !!selectedChildId, refetchOnWindowFocus: false }
+    { enabled: isAuthenticated && isParent && !!selectedChildId && children?.some(child => child.id === selectedChildId) === true, refetchOnWindowFocus: true }
   );
 
   useEffect(() => {
-    if (children?.length && !selectedChildId) setSelectedChildId(children[0].id);
+    if (children && !children.some(child => child.id === selectedChildId)) {
+      setSelectedChildId(children[0]?.id ?? null);
+      setConfirmUnlink(false);
+    }
   }, [children, selectedChildId]);
 
   if (authLoading || !isAuthenticated) {
@@ -78,7 +95,7 @@ export default function ParentDashboard() {
 
       <main className="max-w-3xl mx-auto px-4 py-4 sm:py-6 space-y-4 sm:space-y-6 safe-bottom">
         {user?.userType === "parent" && user.role === "user" && <GoogleParentEntry link />}
-        {childrenLoading ? (
+        {isParent && (childrenLoading ? (
           <div className="space-y-3 sm:space-y-4">
             <Skeleton className="h-24 sm:h-32" />
             <Skeleton className="h-48 sm:h-64" />
@@ -93,7 +110,7 @@ export default function ParentDashboard() {
                 {children.map((child: any) => (
                   <Button key={child.id}
                     variant={selectedChildId === child.id ? "default" : "outline"}
-                    onClick={() => setSelectedChildId(child.id)}
+                    onClick={() => { setSelectedChildId(child.id); setConfirmUnlink(false); }}
                     className="gap-1.5 sm:gap-2 flex-shrink-0 text-xs sm:text-sm h-8 sm:h-10 px-3 sm:px-4"
                   >
                     <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -103,16 +120,28 @@ export default function ParentDashboard() {
               </div>
             )}
 
-            {selectedChildId && (
-              <ChildOverview
-                child={children.find((c: any) => c.id === selectedChildId)}
-                progress={childProgress} isLoading={progressLoading}
-              />
+            {selectedChildId && children.some(child => child.id === selectedChildId) && (
+              <>
+                <ChildOverview
+                  child={children.find((c: any) => c.id === selectedChildId)}
+                  progress={childProgress} isLoading={progressLoading}
+                />
+                {confirmUnlink ? (
+                  <Card><CardContent className="p-4 space-y-3">
+                    <p>Remove this family connection? You will no longer see this learner's progress. A new invitation will be needed to reconnect.</p>
+                    <div className="flex gap-2">
+                      <Button variant="destructive" disabled={unlinkChild.isPending} onClick={() => unlinkChild.mutate({ childId: selectedChildId })}>Confirm disconnect</Button>
+                      <Button variant="outline" onClick={() => setConfirmUnlink(false)}>Cancel</Button>
+                    </div>
+                    {unlinkChild.error && <p role="alert">Could not disconnect. Please try again.</p>}
+                  </CardContent></Card>
+                ) : <Button variant="outline" onClick={() => setConfirmUnlink(true)}>Disconnect this learner</Button>}
+              </>
             )}
           </>
-        )}
+        ))}
 
-        {(!children || children.length === 0) && <SelfProgressView />}
+        {!isParent && <SelfProgressView />}
         <div className="pt-3 text-center"><WorkshopEntrance /></div>
       </main>
     </div>
@@ -435,3 +464,4 @@ function StatCard({ icon, label, value, color }: { icon: React.ReactNode; label:
     </Card>
   );
 }
+

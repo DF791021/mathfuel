@@ -28,6 +28,9 @@ vi.mock("./db", () => ({
 
 beforeEach(() => {
   vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("MATHCOOL_RELEASE", undefined);
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feature/mathcool-intelligence-foundation");
+  vi.stubEnv("DATABASE_URL", "mysql://fixture:fictional@staging.invalid/mathfuel_staging");
 });
 afterEach(() => vi.unstubAllEnvs());
 function create(missionId: MissionId = "make-ten") {
@@ -135,7 +138,7 @@ it("reports no opportunities when no help was needed", () => {
     independent: 0,
   });
 });
-it("leaves non-preview scoring and views unchanged", () => {
+it("leaves an unflagged production deployment unchanged", () => {
   vi.stubEnv("VERCEL_ENV", "production");
   const m = create();
   expect(m.act("hint")).toBeUndefined();
@@ -160,12 +163,42 @@ it("resumes a saved mission before choosing a challenge from readiness", () => {
   expect(chooseMission(overview)?.mission).toBe(first);
 });
 it("uses the reviewed lesson hint without calling a model on preview", async () => {
-  const caller = aiTutorRouter.createCaller({ user: { id: 1 } } as any);
+  const caller = aiTutorRouter.createCaller({ user: { id: 1, email: "learner@example.test" } } as any);
   const result = await caller.getAIHint({
     problemId: 1,
     hintsUsed: 0,
     previousHints: [],
   });
   expect(result).toEqual({ hint: "Count on.", isAI: false });
+  expect(invokeLLM).not.toHaveBeenCalled();
+});
+
+it("enables recorded mission guidance in an explicitly released production build", () => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("MATHCOOL_RELEASE", "1");
+  const m = create();
+  expect(m.act("hint")).toBeDefined();
+  expect(m.finish()).toHaveProperty("afterSupport");
+});
+it.each(["preview"])(
+  "uses reviewed lesson content without calling a model in %s even with the release flag enabled",
+  async (environment) => {
+    vi.stubEnv("VERCEL_ENV", environment);
+    vi.stubEnv("MATHCOOL_RELEASE", "1");
+    const caller = aiTutorRouter.createCaller({ user: { id: 1, email: "learner@example.test" } } as any);
+    expect(await caller.getAIHint({ problemId: 1, hintsUsed: 0, previousHints: [] }))
+      .toEqual({ hint: "Count on.", isAI: false });
+    expect((await caller.getAIExplanation({ problemId: 1, studentAnswer: "10", isCorrect: true })).isAI).toBe(false);
+    expect((await caller.getSessionSummary({ totalProblems: 1, correctAnswers: 1, hintsUsed: 0, streak: 1 })).isAI).toBe(false);
+    expect(invokeLLM).not.toHaveBeenCalled();
+  }
+);
+
+
+it.each(["production", "development"])("denies learner tutor endpoints in %s even with the release flag", async environment => {
+  vi.stubEnv("VERCEL_ENV", environment);
+  vi.stubEnv("MATHCOOL_RELEASE", "1");
+  const caller = aiTutorRouter.createCaller({ user: { id: 1, email: "learner@example.test" } } as any);
+  await expect(caller.getAIHint({ problemId: 1, hintsUsed: 0, previousHints: [] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   expect(invokeLLM).not.toHaveBeenCalled();
 });
