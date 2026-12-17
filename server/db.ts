@@ -583,11 +583,12 @@ export async function getAIFeedbackStats() {
   return { total, up, down, byType };
 }
 
-export async function getAIFeedbackForSession(sessionId: number) {
+export async function getAIFeedbackForSession(sessionId: number, studentId: number) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(aiFeedback)
-    .where(eq(aiFeedback.sessionId, sessionId))
+  return db.select({ id: aiFeedback.id, problemId: aiFeedback.problemId, sessionId: aiFeedback.sessionId,
+    rating: aiFeedback.rating, responseType: aiFeedback.responseType, createdAt: aiFeedback.createdAt }).from(aiFeedback)
+    .where(and(eq(aiFeedback.sessionId, sessionId), eq(aiFeedback.studentId, studentId)))
     .orderBy(asc(aiFeedback.createdAt));
 }
 

@@ -11,6 +11,7 @@ function checkAnswer(studentAnswer: string, correctAnswer: string, answerType: s
   const normalizedCorrect = correctAnswer.trim().toLowerCase();
 
   if (answerType === "number") {
+    if (!/^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalizedStudent)) return false;
     // Parse both as numbers for numeric comparison
     const studentNum = parseFloat(normalizedStudent);
     const correctNum = parseFloat(normalizedCorrect);

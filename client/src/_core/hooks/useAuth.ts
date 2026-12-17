@@ -42,11 +42,12 @@ export function useAuth(options?: UseAuthOptions) {
     }
   }, [logoutMutation, utils]);
 
+  // Remove legacy persisted profile data, including on shared family devices.
+  useEffect(() => {
+    try { localStorage.removeItem("manus-runtime-user-info"); } catch { /* storage can be unavailable */ }
+  }, []);
+
   const state = useMemo(() => {
-    localStorage.setItem(
-      "manus-runtime-user-info",
-      JSON.stringify(meQuery.data)
-    );
     return {
       user: meQuery.data ?? null,
       loading: meQuery.isLoading || logoutMutation.isPending,
@@ -84,3 +85,4 @@ export function useAuth(options?: UseAuthOptions) {
     logout,
   };
 }
+

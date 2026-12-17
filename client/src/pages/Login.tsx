@@ -21,7 +21,7 @@ export default function Login() {
   const loginMutation = trpc.auth.login.useMutation({
     onSuccess: () => {
       toast.success("Welcome back!");
-      navigate("/dashboard");
+      window.location.replace("/dashboard");
     },
     onError: (err) => {
       toast.error(err.message || "Login failed. Please try again.");

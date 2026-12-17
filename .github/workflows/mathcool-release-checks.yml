@@ -21,6 +21,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test:mathcool
+      - run: pnpm test:curriculum
       - run: pnpm test
       - name: Build the preview
         run: pnpm build
@@ -70,3 +71,4 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm test:mysql
       - run: pnpm test:mysql:shop
+

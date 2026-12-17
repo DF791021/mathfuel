@@ -168,6 +168,9 @@ try {
   assert(feedback.success);
   const [[feedbackRow]]=await control.execute("SELECT comment,aiResponseText FROM aiFeedback WHERE id=?",[feedback.id]);
   assert.equal(feedbackRow.comment,null); assert.equal(feedbackRow.aiResponseText,null);
+  const savedFeedback=await student.caller.aiTutor.getSessionFeedback({sessionId});
+  assert(savedFeedback.some(f=>f.id===feedback.id));
+  assert(savedFeedback.every(f=>!("aiResponseText" in f) && !("comment" in f) && !("studentId" in f)));
   passed("AI feedback scoped to its owner; free text discarded");
 
   phase = "linked parent dashboard and revocation";

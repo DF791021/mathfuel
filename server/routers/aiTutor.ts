@@ -312,7 +312,7 @@ Return ONLY the message text.`;
     .query(async ({ ctx, input }) => {
       const session = await db.getPracticeSession(input.sessionId);
       if (!session || session.studentId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND" });
-      return db.getAIFeedbackForSession(input.sessionId);
+      return db.getAIFeedbackForSession(input.sessionId, ctx.user.id);
     }),
 });
 

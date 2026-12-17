@@ -29,6 +29,8 @@ vi.mock("./db", () => ({
 beforeEach(() => {
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("MATHCOOL_RELEASE", undefined);
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feature/mathcool-intelligence-foundation");
+  vi.stubEnv("DATABASE_URL", "mysql://fixture:fictional@staging.invalid/mathfuel_staging");
 });
 afterEach(() => vi.unstubAllEnvs());
 function create(missionId: MissionId = "make-ten") {
@@ -178,7 +180,7 @@ it("enables recorded mission guidance in an explicitly released production build
   expect(m.act("hint")).toBeDefined();
   expect(m.finish()).toHaveProperty("afterSupport");
 });
-it.each(["preview", "production", "development"])(
+it.each(["preview"])(
   "uses reviewed lesson content without calling a model in %s even with the release flag enabled",
   async (environment) => {
     vi.stubEnv("VERCEL_ENV", environment);
@@ -191,3 +193,12 @@ it.each(["preview", "production", "development"])(
     expect(invokeLLM).not.toHaveBeenCalled();
   }
 );
+
+
+it.each(["production", "development"])("denies learner tutor endpoints in %s even with the release flag", async environment => {
+  vi.stubEnv("VERCEL_ENV", environment);
+  vi.stubEnv("MATHCOOL_RELEASE", "1");
+  const caller = aiTutorRouter.createCaller({ user: { id: 1 } } as any);
+  await expect(caller.getAIHint({ problemId: 1, hintsUsed: 0, previousHints: [] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(invokeLLM).not.toHaveBeenCalled();
+});

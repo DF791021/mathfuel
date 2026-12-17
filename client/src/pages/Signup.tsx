@@ -75,7 +75,7 @@ export default function Signup() {
   const registerMutation = trpc.auth.register.useMutation({
     onSuccess: () => {
       toast.success("Account created! Welcome to MathFuel! 🚀");
-      navigate("/dashboard");
+      window.location.replace("/dashboard");
     },
     onError: (err) => {
       toast.error(err.message || "Registration failed. Please try again.");
