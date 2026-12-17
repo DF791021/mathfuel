@@ -21,6 +21,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test:mathcool
+      - run: node --test scripts/kidConsentSandbox.test.mjs
       - run: pnpm test:curriculum
       - run: pnpm test
       - name: Build the preview
@@ -73,6 +74,8 @@ jobs:
       - run: pnpm test:mysql:shop
       - run: pnpm test:mysql:consent
       - run: pnpm test:mysql:platform
+      - name: Representative mixed-family workload on disposable MySQL
+        run: node --import tsx scripts/verify-representative-workload.mjs
       - name: Build browser acceptance candidate
         run: pnpm exec vite build
       - name: Install pinned browser test dependency in temporary runner directory
