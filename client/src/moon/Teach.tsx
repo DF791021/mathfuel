@@ -1,3 +1,4 @@
+import { MathCoolGuide } from "@/components/MathCool";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -263,6 +264,7 @@ function Lab({ owner }: { owner: string }) {
             run={(x, q) => run(notes, x, q)}
           />
         </header>
+        <MathCoolGuide context="teach" />
         <section className="tc-sky">
           <div className="tc-mast">
             <div>

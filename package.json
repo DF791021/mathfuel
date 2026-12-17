@@ -10,6 +10,7 @@
     "check": "tsc --noEmit && tsc --project tsconfig.mysql.json",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:mathcool": "node --test scripts/mathCoolIntelligence.test.mjs",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

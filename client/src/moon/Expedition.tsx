@@ -1,3 +1,4 @@
+import { MathCoolConversation } from "@/components/MathCool";
 import { StarTrail } from "./StarTrail";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -210,7 +211,7 @@ export default function Expedition() {
           </div>
           {pilot && (
             <div
-              className="ex-hello"
+              className={audience === "kids" ? "ex-hello ex-hello-guide" : "ex-hello"}
               onKeyDown={e => {
                 if (e.key === "Escape") {
                   setPilot(false);
@@ -230,10 +231,14 @@ export default function Expedition() {
                 <X size={19} />
               </button>
               <b>Hi, I’m MathCool!</b>
-              <p>
-                You're driving. I'm counting. I added 3 and 2 to get 5. Does a
-                rover work that way? Let’s find out.
-              </p>
+              {audience === "kids" ? (
+                <MathCoolConversation context="rover" />
+              ) : (
+                <p>
+                  You're driving. I'm counting. I added 3 and 2 to get 5. Does a
+                  rover work that way? Let’s find out.
+                </p>
+              )}
               <button onClick={launch} className="ex-quiet">
                 {text.start}
                 <ArrowRight size={18} />

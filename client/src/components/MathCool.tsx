@@ -1,6 +1,16 @@
 import { useState } from "react";
 import type { MissionView } from "@shared/missions";
 import type { Guidance } from "@shared/mathCool";
+import {
+  GUIDE_INTENTS,
+  GUIDE_LABELS,
+  MATHCOOL_PERSONA,
+  guideReply,
+  guideWelcome,
+  nextGuideRequest,
+  type GuideContext,
+  type GuideRequest,
+} from "@shared/mathCoolIntelligence";
 import "./mathCool.css";
 
 export function MathCoolNote({ text }: { text: string }) {
@@ -36,10 +46,62 @@ export function MathCoolNote({ text }: { text: string }) {
         />
       </svg>
       <div>
-        <strong>MathCool</strong>
+        <strong>{MATHCOOL_PERSONA.name}</strong>
         <p aria-live="polite">{text}</p>
       </div>
     </div>
+  );
+}
+
+// A bounded conversation: no textbox, account data, storage, or network calls.
+export function MathCoolConversation({ context }: { context: GuideContext }) {
+  const [request, setRequest] = useState<GuideRequest | null>(null);
+  const current = request?.context === context ? request : null;
+  const message = current ? guideReply(current).message : guideWelcome(context);
+  return (
+    <div className="mc-conversation">
+      <p role="status" aria-live="polite" aria-atomic="true">
+        {message}
+      </p>
+      <div className="mc-choices" role="group" aria-label="Ask MathCool">
+        {GUIDE_INTENTS.map((intent) => {
+          const active = current?.intent === intent;
+          const complete = active && current.depth === 1;
+          return (
+            <button
+              key={intent}
+              type="button"
+              aria-pressed={active}
+              aria-disabled={complete}
+              onClick={() => {
+                if (!complete) {
+                  setRequest((previous) =>
+                    nextGuideRequest(context, intent, previous),
+                  );
+                }
+              }}
+            >
+              {complete
+                ? GUIDE_LABELS[intent] + " (done)"
+                : active
+                  ? intent === "hint"
+                    ? "Another hint"
+                    : "Tell me more"
+                  : GUIDE_LABELS[intent]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function MathCoolGuide({ context }: { context: GuideContext }) {
+  return (
+    <details className="mc-guide">
+      <summary>Ask {MATHCOOL_PERSONA.name}</summary>
+      <MathCoolConversation key={context} context={context} />
+    </details>
   );
 }
 
@@ -78,10 +140,10 @@ export function FuelTank({
         }
         aria-pressed={marked}
         onClick={() =>
-          setMarks(prev =>
+          setMarks((prev) =>
             prev.includes(index)
-              ? prev.filter(n => n !== index)
-              : [...prev, index]
+              ? prev.filter((n) => n !== index)
+              : [...prev, index],
           )
         }
       >

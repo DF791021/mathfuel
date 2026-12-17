@@ -1,4 +1,4 @@
-import { FuelTank } from "@/components/MathCool";
+import { FuelTank, MathCoolGuide } from "@/components/MathCool";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BookOpen, CheckCircle2, Cloud, Flame, Lightbulb, Rocket, ShieldCheck, Sparkles } from "lucide-react";
@@ -35,6 +35,9 @@ export default function MissionPractice() {
           </div>
           <div className="mf-orbit" aria-hidden="true"><i className="mf-star" /><i className="mf-star" /><i className="mf-star" /><Rocket /></div>
         </section>
+        {import.meta.env.MF_ROVER_PREVIEW && !missionId && (
+          <MathCoolGuide context="missions" />
+        )}
         {loading ? (
           <section className="mf-panel"><p className="mf-loading" role="status">Loading your account…</p></section>
         ) : !isAuthenticated ? (

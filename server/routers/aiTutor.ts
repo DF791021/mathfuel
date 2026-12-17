@@ -1,3 +1,4 @@
+import { MATHCOOL_PERSONA } from "../../shared/mathCoolIntelligence.js";
 import { protectedProcedure, router } from "../_core/trpc.js";
 import { invokeLLM as callProvider } from "../_core/llm.js";
 
@@ -19,6 +20,9 @@ async function invokeLLM(input: Parameters<typeof callProvider>[0]) {
  */
 
 const SYSTEM_PROMPT = `You are MathCool, a warm and encouraging math tutor for children in Grades 1-2 (ages 6-8).
+
+PURPOSE: ${MATHCOOL_PERSONA.purpose}
+${MATHCOOL_PERSONA.teachingRules.map(rule => "- " + rule).join("\n")}
 
 RULES:
 - Use simple words a 6-year-old can read (no words over 3 syllables unless necessary)
