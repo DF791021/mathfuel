@@ -174,6 +174,7 @@ try {
   passed("AI feedback scoped to its owner; free text discarded");
 
   phase = "linked parent dashboard and revocation";
+  phase = "family overview and recent session ordering";
   const [child] = await parent.caller.parent.getChildren();
   assert.equal(child.id, student.id);
   assert(child.recentSessions.some(row => row.id === sessionId && row.totalProblems === 10 && row.correctAnswers === 9));
@@ -184,6 +185,7 @@ try {
   await denied(unrelated.caller.parent.getChildProgress({ childId: student.id }), "FORBIDDEN");
   await denied(unrelated.caller.parent.getMissionProgress({ childId: student.id }), "FORBIDDEN");
   await denied(unrelated.caller.parent.unlinkChild({ childId: student.id }), "FORBIDDEN");
+  phase = "student disconnect and pending invitation expiry";
   assert.deepEqual((await student.caller.parent.getMyParents()).map(p=>p.id),[parent.id]);
   await denied(other.caller.parent.disconnectParent({parentId:parent.id}),"FORBIDDEN");
   const pending=await student.caller.parent.generateInviteCode();
@@ -193,11 +195,13 @@ try {
   await denied(parent.caller.parent.getChildProgress({childId:student.id}),"FORBIDDEN");
   await denied(parent.caller.parent.getMissionProgress({childId:student.id}),"FORBIDDEN");
   await denied(parent.caller.parent.redeemInviteCode({code:pending.code}),"BAD_REQUEST");
+  phase = "student invitation cancellation";
   const cancelled=await student.caller.parent.generateInviteCode();
   await student.caller.parent.cancelMyInvites();
   await denied(unrelated.caller.parent.redeemInviteCode({code:cancelled.code}),"BAD_REQUEST");
   // Explicitly clear *only* fixture attempt counters to test a fresh sliding window.
   await control.execute("DELETE FROM auditLog WHERE adminId IN (?,?) AND action='family_invite_attempt'",[parent.id,unrelated.id]);
+  phase = "parent unlink and durable rate limit";
   const fresh=await student.caller.parent.generateInviteCode();
   await parent.caller.parent.redeemInviteCode({code:fresh.code});
   await parent.caller.parent.unlinkChild({ childId: student.id });
@@ -207,13 +211,15 @@ try {
   await denied(unrelated.caller.parent.redeemInviteCode({code:another.code}),"TOO_MANY_REQUESTS");
   assert.deepEqual(await unrelated.caller.parent.getChildren(),[]);
   passed("student cancellation and disconnect immediately revoke links and pending codes; five attempts throttle sixth");
+  phase = "revoked parent session denied on all reads";
   assert.deepEqual(await parent.caller.parent.getChildren(), []);
   await denied(parent.caller.parent.getChildProgress({ childId: student.id }), "FORBIDDEN");
   await denied(parent.caller.parent.getMissionProgress({ childId: student.id }), "FORBIDDEN");
   passed("parent sees linked progress only; unrelated account cannot read or unlink; existing session loses access on disconnect");
   success = true;
 } catch (error) {
-  console.error("FAIL", phase, typeof error?.code === "string" ? error.code : error?.name ?? "ERROR");
+  const line = String(error?.stack || "").match(/verify-staging-release\.mjs:(\d+):(\d+)/);
+  console.error("FAIL", phase, typeof error?.code === "string" ? error.code : error?.name ?? "ERROR", line ? "assertion line " + line[1] : "");
   process.exitCode = 1;
 } finally {
   try {

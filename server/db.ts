@@ -251,7 +251,7 @@ export async function getStudentSessions(studentId: number, limit: number = 20) 
   if (!db) return [];
   return db.select().from(practiceSessions)
     .where(eq(practiceSessions.studentId, studentId))
-    .orderBy(desc(practiceSessions.createdAt))
+    .orderBy(desc(practiceSessions.createdAt), desc(practiceSessions.id))
     .limit(limit);
 }
 
@@ -752,7 +752,7 @@ export async function cancelStudentInvites(studentId: number, parentId?: number)
       if (!link) return false;
       await tx.delete(parentStudentLinks).where(and(eq(parentStudentLinks.studentId, studentId), eq(parentStudentLinks.parentId, parentId)));
     }
-    await tx.update(inviteCodes).set({ expiresAt: new Date() })
+    await tx.update(inviteCodes).set({ expiresAt: new Date(Date.now() - 2000) })
       .where(and(eq(inviteCodes.studentId, studentId), sql`${inviteCodes.usedBy} IS NULL`, gte(inviteCodes.expiresAt, new Date())));
     return true;
   });
