@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
 import { createConnection } from "mysql2/promise";
-import { verifiedStagingConnectionOptions, curriculumCounts } from "./seed-content.mjs";
+import { verifiedStagingConnectionOptions, curriculumCounts, seedCurriculum } from "./seed-content.mjs";
+import { disposableCiMysqlOptions, assertDisposableCiMysql } from "./disposable-ci-mysql.mjs";
 
-// Explicit, staging-only integration suite. Synthetic users are created by
+// Explicit TLS staging or exact disposable loopback CI integration suite. Synthetic users are created by
 // actual auth routes and removed by their exact per-run account IDs.
-if (process.argv.length !== 3 || process.argv[2] !== "--staging" ||
+const ci = process.argv[2] === "--ci";
+if (process.argv.length !== 3 || (!ci && process.argv[2] !== "--staging") ||
     process.env.VERCEL_ENV === "production" || process.env.RAILWAY_ENVIRONMENT_NAME === "production") {
-  throw new Error("Refusing to run outside explicitly requested staging verification.");
+  throw new Error("Refusing to run outside explicitly requested isolated verification.");
 }
-const options = verifiedStagingConnectionOptions(process.env.DATABASE_URL);
+const options = ci ? disposableCiMysqlOptions() : verifiedStagingConnectionOptions(process.env.DATABASE_URL);
+const expectedDatabase = ci ? "mathfuel_test_ci" : "mathfuel_staging";
 assert((process.env.JWT_SECRET ?? "").length >= 32, "A dedicated staging JWT secret is required");
 assert(process.env.VITE_APP_ID, "VITE_APP_ID is required");
 const control = await createConnection(options);
@@ -23,23 +26,33 @@ const denied = (promise, code) => assert.rejects(promise, error => error?.code =
 const request = cookie => ({ protocol: "https", headers: cookie ? { cookie } : {} });
 try {
   const [[db]] = await control.query("SELECT DATABASE() AS db");
-  assert.equal(db.db, "mathfuel_staging");
-  const [[tls]] = await control.query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
-  assert(tls.Value);
+  assert.equal(db.db, expectedDatabase);
+  if (ci) {
+    await assertDisposableCiMysql(control);
+    await seedCurriculum(control, "ci");
+    const repeat=await seedCurriculum(control, "ci");
+    assert.equal(repeat.domains+repeat.skills+repeat.problems,0);
+    passed("MySQL 8.4 seeded curriculum idempotently in a disposable CI fixture");
+  } else {
+    const [[tls]] = await control.query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+    assert(tls.Value);
+  }
   for (const [table, expected] of Object.entries({ mathDomains: curriculumCounts.domains, mathSkills: curriculumCounts.skills, mathProblems: curriculumCounts.problems })) {
     const [[row]] = await control.query("SELECT COUNT(*) AS total FROM " + table);
     assert(Number(row.total) >= expected);
   }
-  passed("exact staging schema, encrypted transport, curriculum present");
+  passed(ci ? "exact isolated CI schema and curriculum present" : "exact staging schema, encrypted transport, curriculum present");
 
   const [{ appRouter }, { createContext }, { getDb }, { COOKIE_NAME }] = await Promise.all([
     import("../server/routers.ts"), import("../server/_core/context.ts"), import("../server/db.ts"), import("../shared/const.ts"),
   ]);
   pool = (await getDb()).$client;
   const [[appDb]] = await pool.promise().query("SELECT DATABASE() AS db, @@session.time_zone AS tz");
-  assert.equal(appDb.db, "mathfuel_staging"); assert.equal(appDb.tz, "+00:00");
-  const [[appTls]] = await pool.promise().query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
-  assert(appTls.Value);
+  assert.equal(appDb.db, expectedDatabase); assert.equal(appDb.tz, "+00:00");
+  if (!ci) {
+    const [[appTls]] = await pool.promise().query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+    assert(appTls.Value);
+  }
 
   phase = "registration and authenticated accounts";
   async function actor(label, userType) {
@@ -251,4 +264,4 @@ try {
   if (pool) await pool.promise().end();
   await control.end();
 }
-if (success) console.log("STAGING_RELEASE_INTEGRATION_PASS");
+if (success) console.log(ci ? "CI_PLATFORM_INTEGRATION_PASS" : "STAGING_RELEASE_INTEGRATION_PASS");

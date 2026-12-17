@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { disposableCiMysqlOptions } from "./disposable-ci-mysql.mjs";
 import { buildProgression } from "./curriculum-progression.mjs";
 import { curriculumCounts, seedCurriculum, verifiedStagingConnectionOptions } from "./seed-content.mjs";
 
@@ -88,4 +89,15 @@ test("grades 2–5 progression has ordered prerequisites, distinct prompts and f
   assert.equal(problems["g4-equivalent"][0].correctAnswer, "2");
   assert.equal(problems["g5-decimal-add"][0].correctAnswer, "1.52");
   assert.equal(problems["g5-volume"][0].correctAnswer, "24");
+});
+
+test("CI seeder requires exact isolated MySQL fixture; no escape to staging or prod", () => {
+  const good={GITHUB_ACTIONS:"true",NODE_ENV:"test",VERCEL_ENV:"preview",MATHFUEL_TEST_DATABASE_NAME:"mathfuel_test_ci",
+    DATABASE_URL:"mysql://mf_test:fictional@127.0.0.1:3306/mathfuel_test_ci"};
+  assert.equal(disposableCiMysqlOptions(good).uri,good.DATABASE_URL);
+  for (const override of [{GITHUB_ACTIONS:"false"},{VERCEL_ENV:"production"},{RAILWAY_ENVIRONMENT_NAME:"production"},
+      {DATABASE_URL:good.DATABASE_URL.replace("127.0.0.1","staging.invalid")},
+      {DATABASE_URL:good.DATABASE_URL.replace("mf_test","root")},
+      {DATABASE_URL:good.DATABASE_URL.replace("mathfuel_test_ci","mathfuel_production")},
+      {DATABASE_URL:good.DATABASE_URL+"?database=production"}]) assert.throws(()=>disposableCiMysqlOptions({...good,...override}));
 });

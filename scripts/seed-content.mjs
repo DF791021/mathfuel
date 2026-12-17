@@ -1,3 +1,4 @@
+import { assertDisposableCiMysql } from "./disposable-ci-mysql.mjs";
 import { buildProgression } from "./curriculum-progression.mjs";
 import { pathToFileURL } from "node:url";
 
@@ -291,11 +292,15 @@ export function verifiedStagingConnectionOptions(databaseUrl) {
   return { uri: databaseUrl, timezone: "Z", ssl: { ...tls, rejectUnauthorized: true } };
 }
 
-export async function seedCurriculum(conn) {
-  const [[selected]] = await conn.query("SELECT DATABASE() AS databaseName");
-  if (selected?.databaseName !== STAGING_DATABASE) throw new Error("Wrong database");
-  const [[tls]] = await conn.query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
-  if (!tls?.Value) throw new Error("TLS session required");
+export async function seedCurriculum(conn, mode = "staging") {
+  if (mode === "ci") {
+    await assertDisposableCiMysql(conn); // Explicit loopback fixture only, not a network database.
+  } else if (mode === "staging") {
+    const [[selected]] = await conn.query("SELECT DATABASE() AS databaseName");
+    if (selected?.databaseName !== STAGING_DATABASE) throw new Error("Wrong database");
+    const [[tls]] = await conn.query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+    if (!tls?.Value) throw new Error("TLS session required");
+  } else throw new Error("Unapproved seed mode");
   const [[lock]] = await conn.execute("SELECT GET_LOCK(?, 15) AS acquired", [LOCK]);
   if (Number(lock?.acquired) !== 1) throw new Error("Could not acquire curriculum lock");
   const counts = { domains: 0, skills: 0, problems: 0 };
