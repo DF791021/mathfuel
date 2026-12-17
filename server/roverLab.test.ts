@@ -11,8 +11,9 @@ const input: Experiment = {
   challenge: { stride: 3, hops: 3 },
   select: "all",
 };
-async function get(env: string, path: string) {
+async function get(env: string, path: string, release?: string) {
   vi.stubEnv("VERCEL_ENV", env);
+  vi.stubEnv("MATHCOOL_RELEASE", release);
   const app = express();
   registerRoverLab(app);
   const server = app.listen(0, "127.0.0.1");
@@ -61,13 +62,16 @@ describe("MathCool preview", () => {
         expect(out.candidates.map(r => r.prediction)).toEqual([stride * hops]);
       }
   });
-  it("serves the prediction route only in preview", async () => {
+  it("serves the prediction route only when MathCool is enabled", async () => {
     expect(await get("preview", labUrl(input))).toBe(200);
     expect(
       await get("preview", labUrl(input) + "?path=mathcool%2Fpredict")
     ).toBe(200);
     for (const env of ["production", "development", ""])
       expect(await get(env, labUrl(input))).toBe(404);
+    expect(await get("production", labUrl(input), "1")).toBe(200);
+    expect(await get("preview", labUrl(input), "0")).toBe(404);
+    expect(await get("production", labUrl(input), "true")).toBe(404);
   });
   it("rejects free text, invalid observations, duplicate runs and large requests", async () => {
     const url = labUrl(input);

@@ -14,11 +14,12 @@ problem solving are the destination. The learner takes the wheel.
 - The coach never derives or changes scores, progresses missions, opens the workshop,
   or writes a shop record. Active mission hints remain part of the recorded mission
   engine. This avoids creating a second, unrecorded route to answers.
-- The existing tutor prompt adopts the shared purpose and teaching rules. Existing
-  preview behavior still uses reviewed lesson hints, not a network model.
-- All new guide UI is preview-only via the existing `MF_ROVER_PREVIEW` gate (rover,
-  teach, garden routes are already preview-only). The curated guide works without
-  an account, external API, key, database, or additional dependencies.
+- The existing tutor prompt adopts the shared purpose and teaching rules. The tutor
+  uses reviewed lesson hints in every environment, not a network model.
+- The shared release policy controls the existing `MF_ROVER_PREVIEW` UI gate, rover
+  API and mission coach. Preview defaults on; production requires `MATHCOOL_RELEASE=1`
+  at build and runtime. The curated guide works without an account, external API,
+  key, database, or additional dependencies.
 
 ## Provider boundary and child safety
 
@@ -31,10 +32,10 @@ are rejected; invalid output, failure, and timeout fall back to curated guidance
 No free-text input, conversation logs, cross-session memory, learner identifiers,
 analytics, new telemetry, external calls, or new data schema are introduced.
 
-Production generative tutoring is outside this preview foundation: the existing
-legacy tutor's provider and feedback paths are unchanged apart from the static
-teaching prompt. Those paths require a separate authorization, retention,
-child-data and model-output review before making this guide generative. Do not
+Production generative tutoring is outside this foundation: the existing legacy
+provider is not invoked in any environment. Feedback persistence is unchanged.
+Both paths require a separate authorization, retention, child-data and model-output
+review before making this guide generative. Do not
 interpret the adapter as consent, a completed safety audit, or a compliance claim.
 
 ## Review and verification

@@ -1,14 +1,15 @@
 import { MATHCOOL_PERSONA } from "../../shared/mathCoolIntelligence.js";
 import { protectedProcedure, router } from "../_core/trpc.js";
-import { invokeLLM as callProvider } from "../_core/llm.js";
+import type { invokeLLM as callProvider } from "../_core/llm.js";
 
 import { z } from "zod";
 import * as db from "../db.js";
 
-// On preview, always use the existing lesson content. Do not send learner data outside MathFuel.
-async function invokeLLM(input: Parameters<typeof callProvider>[0]) {
-  if (process.env.VERCEL_ENV === "preview") return { choices: [] };
-  return callProvider(input);
+// Release safety: always use reviewed lesson content. The legacy provider
+// accepts learner data and free-text model output; do not send either outside
+// MathFuel until a separate consent, privacy, and output-safety review passes.
+async function invokeLLM(_input: Parameters<typeof callProvider>[0]) {
+  return { choices: [] };
 }
 
 /**

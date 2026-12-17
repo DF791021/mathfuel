@@ -1,3 +1,4 @@
+import { isMathCoolEnabled } from "../../shared/mathCoolRelease.js";
 import { coach } from "../../shared/mathCool.js";
 import { TRPCError } from "@trpc/server";
 import { randomInt } from "node:crypto";
@@ -78,7 +79,7 @@ export function summarizeMission(run: MissionRecord): MissionSummary | null {
       s.answer !== null && s.wrongAnswers.length === 0 && s.hintsUsed === 0)).length,
   };
   return {
-    ...(process.env.VERCEL_ENV === "preview" ? { afterSupport } : {}),
+    ...(isMathCoolEnabled(process.env) ? { afterSupport } : {}),
     runId: run.id,
     missionId: run.missionId,
     title: missionDefinition(run.missionId).title,
@@ -134,7 +135,7 @@ export function missionView(run: MissionRecord): MissionView {
     solved, answer: step.answer,
     feedback: solved ? "You found it. Keep building!" : step.wrongAnswers.length ? "Let's try again. Look at the counters and take your time." : null,
   };
-  if (process.env.VERCEL_ENV === "preview") {
+  if (isMathCoolEnabled(process.env)) {
     const prior = state.problems[state.problemIndex - 1]?.steps[state.stepIndex];
     view.question.guidance = coach(view.question, step, prior);
   }

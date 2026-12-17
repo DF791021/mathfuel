@@ -28,6 +28,7 @@ vi.mock("./db", () => ({
 
 beforeEach(() => {
   vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("MATHCOOL_RELEASE", undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
 function create(missionId: MissionId = "make-ten") {
@@ -135,7 +136,7 @@ it("reports no opportunities when no help was needed", () => {
     independent: 0,
   });
 });
-it("leaves non-preview scoring and views unchanged", () => {
+it("leaves an unflagged production deployment unchanged", () => {
   vi.stubEnv("VERCEL_ENV", "production");
   const m = create();
   expect(m.act("hint")).toBeUndefined();
@@ -169,3 +170,24 @@ it("uses the reviewed lesson hint without calling a model on preview", async () 
   expect(result).toEqual({ hint: "Count on.", isAI: false });
   expect(invokeLLM).not.toHaveBeenCalled();
 });
+
+it("enables recorded mission guidance in an explicitly released production build", () => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("MATHCOOL_RELEASE", "1");
+  const m = create();
+  expect(m.act("hint")).toBeDefined();
+  expect(m.finish()).toHaveProperty("afterSupport");
+});
+it.each(["preview", "production", "development"])(
+  "uses reviewed lesson content without calling a model in %s even with the release flag enabled",
+  async (environment) => {
+    vi.stubEnv("VERCEL_ENV", environment);
+    vi.stubEnv("MATHCOOL_RELEASE", "1");
+    const caller = aiTutorRouter.createCaller({ user: { id: 1 } } as any);
+    expect(await caller.getAIHint({ problemId: 1, hintsUsed: 0, previousHints: [] }))
+      .toEqual({ hint: "Count on.", isAI: false });
+    expect((await caller.getAIExplanation({ problemId: 1, studentAnswer: "10", isCorrect: true })).isAI).toBe(false);
+    expect((await caller.getSessionSummary({ totalProblems: 1, correctAnswers: 1, hintsUsed: 0, streak: 1 })).isAI).toBe(false);
+    expect(invokeLLM).not.toHaveBeenCalled();
+  }
+);
