@@ -114,6 +114,7 @@ try {
 
   phase="family dashboard authorization";
   await learner.page.goto(origin+"/dashboard");
+  await learner.page.getByText("My progress, missions & family link",{exact:true}).click();
   await learner.page.getByRole("button",{name:"Generate Invite Code",exact:true}).click();
   // The DOM's generated-code element is deliberately scoped to the exact code format.
   const codeLocator=learner.page.locator("div.font-mono").filter({hasText:/^[A-HJ-NP-Z2-9]{6}$/});
@@ -138,6 +139,7 @@ try {
   await adult.page.getByRole("heading",{name:"No Linked Students",exact:true}).waitFor({state:"visible"});
   assert.equal(await adult.page.getByRole("heading",{name:name("learner"),exact:true}).count(),0);
   await learner.page.reload();
+  await learner.page.getByText("My progress, missions & family link",{exact:true}).click();
   await learner.page.getByText("No parents connected.",{exact:true}).waitFor({state:"visible"});
   const [[unlinked]]=await control.execute("SELECT COUNT(*) AS n FROM parentStudentLinks WHERE studentId=? AND parentId=?",[learner.id,adult.id]);
   assert.equal(Number(unlinked.n),0);
