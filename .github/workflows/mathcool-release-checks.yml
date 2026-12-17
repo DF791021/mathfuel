@@ -33,7 +33,7 @@ jobs:
           VERCEL_ENV: production
           MATHCOOL_RELEASE: '1'
   isolated-mysql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       mysql:
