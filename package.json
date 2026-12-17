@@ -11,6 +11,9 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:mathcool": "node --test scripts/mathCoolIntelligence.test.mjs",
+    "test:curriculum": "node --test scripts/seed-content.test.mjs",
+    "db:seed:staging": "node scripts/seed-content.mjs --staging",
+    "verify:staging-release": "node --import tsx scripts/verify-staging-release.mjs --staging",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -139,3 +142,4 @@
     }
   }
 }
+

@@ -1,5 +1,6 @@
 import { protectedProcedure, router } from "../_core/trpc.js";
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import * as db from "../db.js";
 
 /**
@@ -53,11 +54,18 @@ export const practiceRouter = router({
   startSession: protectedProcedure
     .input(z.object({
       sessionType: z.enum(["daily", "practice", "review", "assessment"]).default("daily"),
-      skillIds: z.array(z.number().int()).optional(), // specific skills to practice, or auto-select
+      skillIds: z.array(z.number().int().positive()).max(200).optional(), // specific skills to practice, or auto-select
       gradeLevel: z.number().int().min(1).max(12).default(1),
     }))
     .mutation(async ({ ctx, input }) => {
-      // Create the session
+      // Verify curriculum before creating any session or recording activity.
+      const gradeSkills = await db.getSkillsByGrade(input.gradeLevel);
+      const available = new Set(gradeSkills.map(skill => skill.id));
+      const skillIds = input.skillIds?.length ? [...new Set(input.skillIds)] : [...available];
+      if (!skillIds.length || skillIds.some(id => !available.has(id)) ||
+          !(await db.getProblemsForSession(skillIds, 1, 1)).length) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Practice questions are not available for this selection yet. Try a learning mission instead." });
+      }
       const result = await db.createPracticeSession({
         studentId: ctx.user.id,
         sessionType: input.sessionType,
@@ -67,10 +75,11 @@ export const practiceRouter = router({
         hintsUsed: 0,
         totalTimeSeconds: 0,
         averageDifficulty: 100, // 1.00 * 100
-        skillsFocused: input.skillIds ?? [],
+        skillsFocused: skillIds,
       });
 
-      return { sessionId: result?.id ?? 0 };
+      if (!result?.id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to start practice. Please try again." });
+      return { sessionId: result.id };
     }),
 
   // Get the next problem for a session (adaptive)
@@ -82,9 +91,10 @@ export const practiceRouter = router({
     .query(async ({ ctx, input }) => {
       const session = await db.getPracticeSession(input.sessionId);
       if (!session || session.studentId !== ctx.user.id) {
-        throw new Error("Session not found");
+        throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       }
 
+      if (session.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This practice session has ended." });
       // Get recent attempts to determine adaptive difficulty
       const attempts = await db.getSessionAttempts(input.sessionId);
       const recentAttempts = attempts.slice(-5);
@@ -92,7 +102,7 @@ export const practiceRouter = router({
         ? recentAttempts.filter(a => a.isCorrect).length / recentAttempts.length
         : 0.5; // start at medium
 
-      const currentDifficulty = session.averageDifficulty ? Math.round(session.averageDifficulty / 100) : 1;
+      const currentDifficulty = recentAttempts.at(-1)?.difficulty ?? 1;
       const nextDifficulty = getAdaptiveDifficulty(correctRate, currentDifficulty);
 
       // Get skills for this grade
@@ -106,7 +116,7 @@ export const practiceRouter = router({
       }
 
       // Get problems at the adaptive difficulty
-      const problems = await db.getProblemsForSession(skillIds, nextDifficulty, 1);
+      const problems = await db.getProblemsForSession(skillIds, nextDifficulty, 1, attempts.map(a => a.problemId));
 
       if (problems.length === 0) {
         return null; // no more problems available
@@ -138,12 +148,18 @@ export const practiceRouter = router({
     .mutation(async ({ ctx, input }) => {
       const session = await db.getPracticeSession(input.sessionId);
       if (!session || session.studentId !== ctx.user.id) {
-        throw new Error("Session not found");
+        throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       }
 
+      if (session.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This practice session has ended." });
       const problem = await db.getProblemById(input.problemId);
-      if (!problem) {
-        throw new Error("Problem not found");
+      const focused = session.skillsFocused as number[] | null;
+      if (!problem?.isActive || (focused?.length && !focused.includes(problem.skillId))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Problem not available in this session." });
+      }
+      const attempts = await db.getSessionAttempts(input.sessionId);
+      if (attempts.some(a => a.problemId === input.problemId)) {
+        throw new TRPCError({ code: "CONFLICT", message: "This problem has already been answered." });
       }
 
       // Deterministic answer checking
@@ -177,6 +193,7 @@ export const practiceRouter = router({
         correctAnswers: newCorrect,
         hintsUsed: newHints,
         totalTimeSeconds: newTime,
+        averageDifficulty: Math.round(((session.averageDifficulty ?? 100) * (newTotal - 1) + problem.difficulty * 100) / newTotal),
       });
 
       // Update skill mastery
@@ -239,9 +256,12 @@ export const practiceRouter = router({
     .mutation(async ({ ctx, input }) => {
       const session = await db.getPracticeSession(input.sessionId);
       if (!session || session.studentId !== ctx.user.id) {
-        throw new Error("Session not found");
+        throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       }
 
+      if (session.status !== "in_progress" || !session.totalProblems) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Only an active session with answered questions can be completed." });
+      }
       await db.updatePracticeSession(input.sessionId, {
         status: "completed",
         completedAt: new Date(),
@@ -323,3 +343,4 @@ export const practiceRouter = router({
       return db.getStudentSessions(ctx.user.id, input.limit);
     }),
 });
+

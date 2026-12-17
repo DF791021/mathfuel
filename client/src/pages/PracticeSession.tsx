@@ -55,6 +55,8 @@ export default function PracticeSession() {
   const [explanationRating, setExplanationRating] = useState<"up" | "down" | null>(null);
   const [summaryRating, setSummaryRating] = useState<"up" | "down" | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const nextPending = useRef(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const utils = trpc.useUtils();
   const gradeLevel = user?.gradeLevel ?? 1;
@@ -65,7 +67,7 @@ export default function PracticeSession() {
   }, [authLoading, isAuthenticated]);
 
   const startSessionMutation = trpc.practice.startSession.useMutation({
-    onSuccess: (data) => { setSessionId(data.sessionId); setState("playing"); setProblemCount(0); setCorrectCount(0); },
+    onSuccess: (data) => { setLoadError(null); setSessionId(data.sessionId); setState("playing"); setProblemCount(0); setCorrectCount(0); },
     onError: (err) => toast.error("Failed to start session: " + err.message),
   });
 
@@ -81,7 +83,7 @@ export default function PracticeSession() {
 
   const completeSessionMutation = trpc.practice.completeSession.useMutation({
     onSuccess: (data) => { setSessionResults(data); setState("complete"); fetchAISessionSummary(data); },
-    onError: (err) => toast.error("Failed to complete session: " + err.message),
+    onError: (err) => { toast.error("Failed to complete session: " + err.message); setLoadError("Unable to finish practice. Please try again."); },
   });
 
   const aiHintMutation = trpc.aiTutor.getAIHint.useMutation();
@@ -126,7 +128,9 @@ export default function PracticeSession() {
   }, [aiSessionSummaryMutation]);
 
   const fetchNextProblem = useCallback(async () => {
-    if (!sessionId) return;
+    if (!sessionId || nextPending.current) return;
+    nextPending.current = true;
+    setLoadError(null);
     try {
       const problem = await utils.client.practice.getNextProblem.query({ sessionId, gradeLevel });
       if (problem) {
@@ -134,19 +138,25 @@ export default function PracticeSession() {
         setStartTime(Date.now()); setProblemCount((c) => c + 1); setState("playing");
         setAiExplanation(null); setIsLoadingExplanation(false); setHintRatings({}); setExplanationRating(null);
         setTimeout(() => inputRef.current?.focus(), 100);
-      } else {
+      } else if (problemCount > 0) {
         completeSessionMutation.mutate({ sessionId });
+      } else {
+        setLoadError("No practice questions are available for this selection.");
       }
-    } catch (err: any) { toast.error("Failed to load problem: " + err.message); }
-  }, [sessionId, gradeLevel, utils, completeSessionMutation]);
+    } catch {
+      setLoadError("We couldn't load a practice question. Please try again.");
+    } finally {
+      nextPending.current = false;
+    }
+  }, [sessionId, gradeLevel, utils, completeSessionMutation, problemCount]);
 
   const handleStart = () => {
     startSessionMutation.mutate({ sessionType: "daily", skillIds: skillId ? [skillId] : undefined, gradeLevel });
   };
 
   useEffect(() => {
-    if (sessionId && state === "playing" && !currentProblem) fetchNextProblem();
-  }, [sessionId, state, currentProblem, fetchNextProblem]);
+    if (sessionId && state === "playing" && !currentProblem && !loadError && !completeSessionMutation.isPending) fetchNextProblem();
+  }, [sessionId, state, currentProblem, loadError, completeSessionMutation.isPending, fetchNextProblem]);
 
   const handleSubmit = () => {
     if (!answer.trim() || !currentProblem || !sessionId || isSubmitting) return;
@@ -174,7 +184,7 @@ export default function PracticeSession() {
     if (problemCount >= PROBLEMS_PER_SESSION && sessionId) {
       completeSessionMutation.mutate({ sessionId });
     } else {
-      setCurrentProblem(null); setFeedback(null); setAiExplanation(null); fetchNextProblem();
+      setLoadError(null); setCurrentProblem(null); setFeedback(null); setAiExplanation(null); setState("playing");
     }
   };
 
@@ -229,7 +239,15 @@ export default function PracticeSession() {
               onRateHint={(index, rating, text) => handleRateAI({ responseType: "hint", rating, aiResponseText: text, hintIndex: index })}
             />
           )}
-          {state === "playing" && !currentProblem && (
+          {state === "playing" && !currentProblem && loadError && (
+            <Card key="practice-load-error"><CardContent className="p-6 text-center space-y-4">
+              <h2 className="font-semibold">Practice unavailable</h2>
+              <p role="alert">{loadError}</p>
+              <Button onClick={fetchNextProblem}>Try again</Button>
+              <Link href="/dashboard"><Button variant="outline">Back to dashboard</Button></Link>
+            </CardContent></Card>
+          )}
+          {state === "playing" && !currentProblem && !loadError && (
             <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center justify-center py-16 sm:py-20">
               <div className="text-center space-y-3">
                 <div className="animate-spin rounded-full h-8 w-8 sm:h-10 sm:w-10 border-b-2 border-primary mx-auto" />
@@ -253,7 +271,7 @@ export default function PracticeSession() {
               onRateSummary={(rating, text) => handleRateAI({ responseType: "session_summary", rating, aiResponseText: text })}
               onPlayAgain={() => {
                 setState("setup"); setSessionId(null); setCurrentProblem(null); setFeedback(null);
-                setSessionResults(null); setAiExplanation(null); setAiSessionSummary(null); setSummaryRating(null);
+                setLoadError(null); setSessionResults(null); setAiExplanation(null); setAiSessionSummary(null); setSummaryRating(null);
               }}
             />
           )}
@@ -636,3 +654,4 @@ function CompleteScreen({ results, aiSummary, summaryRating, onRateSummary, onPl
     </motion.div>
   );
 }
+

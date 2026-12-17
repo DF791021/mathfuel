@@ -1,4 +1,4 @@
-import { eq, desc, and, sql, asc, gte, lte, inArray } from "drizzle-orm";
+import { eq, desc, and, sql, asc, gte, lte, inArray, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users,
@@ -191,19 +191,19 @@ export async function getProblemById(id: number) {
   return rows[0] ?? null;
 }
 
-export async function getProblemsForSession(skillIds: number[], difficulty: number, limit: number = 10) {
+export async function getProblemsForSession(skillIds: number[], difficulty: number, limit: number = 10, excludedProblemIds: number[] = []) {
   const db = await getDb();
-  if (!db) return [];
-  const minDiff = Math.max(1, difficulty - 1);
-  const maxDiff = Math.min(5, difficulty + 1);
+  if (!db || skillIds.length === 0) return [];
+  // Prefer the requested difficulty; if that tier is exhausted, serve the
+  // closest remaining question instead of wrongly ending practice.
+  const conditions = [
+    inArray(mathProblems.skillId, skillIds),
+    eq(mathProblems.isActive, true),
+  ];
+  if (excludedProblemIds.length) conditions.push(notInArray(mathProblems.id, excludedProblemIds));
   return db.select().from(mathProblems)
-    .where(and(
-      inArray(mathProblems.skillId, skillIds),
-      gte(mathProblems.difficulty, minDiff),
-      lte(mathProblems.difficulty, maxDiff),
-      eq(mathProblems.isActive, true),
-    ))
-    .orderBy(sql`RAND()`)
+    .where(and(...conditions))
+    .orderBy(sql`ABS(${mathProblems.difficulty} - ${difficulty})`, sql`RAND()`)
     .limit(limit);
 }
 
@@ -281,7 +281,7 @@ export async function getSessionAttempts(sessionId: number) {
   if (!db) return [];
   return db.select().from(problemAttempts)
     .where(eq(problemAttempts.sessionId, sessionId))
-    .orderBy(asc(problemAttempts.createdAt));
+    .orderBy(asc(problemAttempts.createdAt), asc(problemAttempts.id));
 }
 
 export async function getStudentAttemptsBySkill(studentId: number, skillId: number) {
@@ -632,6 +632,29 @@ export async function getInviteCodeByCode(code: string) {
   return rows[0] ?? null;
 }
 
+/** Consume and link in one transaction. Locking the code prevents a second
+ * redemption; locking its student serializes different codes for that learner.
+ * No password/session token or student record is returned on failure. */
+export async function redeemParentInviteAtomically(parentId: number, code: string, relationship: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async tx => {
+    const [invite] = await tx.select().from(inviteCodes).where(eq(inviteCodes.code, code)).for("update");
+    if (!invite || invite.usedBy !== null || invite.expiresAt.getTime() <= Date.now()) {
+      return { status: "invalid" as const };
+    }
+    const [student] = await tx.select({ id: users.id, name: users.name, userType: users.userType })
+      .from(users).where(eq(users.id, invite.studentId)).for("update");
+    if (!student || student.userType !== "student" || student.id === parentId) return { status: "invalid" as const };
+    const [existing] = await tx.select({ id: parentStudentLinks.id }).from(parentStudentLinks)
+      .where(and(eq(parentStudentLinks.parentId, parentId), eq(parentStudentLinks.studentId, student.id))).limit(1);
+    if (existing) return { status: "already_linked" as const };
+    await tx.insert(parentStudentLinks).values({ parentId, studentId: student.id, relationship });
+    await tx.update(inviteCodes).set({ usedBy: parentId, usedAt: new Date() }).where(eq(inviteCodes.id, invite.id));
+    return { status: "linked" as const, studentId: student.id, studentName: student.name ?? "Student" };
+  });
+}
+
 export async function getStudentInviteCodes(studentId: number) {
   const db = await getDb();
   if (!db) return [];
@@ -689,3 +712,4 @@ export async function unlinkParentStudent(parentId: number, studentId: number) {
       eq(parentStudentLinks.studentId, studentId)
     ));
 }
+
