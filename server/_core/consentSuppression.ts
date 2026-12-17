@@ -9,6 +9,13 @@ import type { ConsentLedger } from "./parentalConsent.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 type Row = RowDataPacket & { storeId: string; n: number };
+
+// A distinct domain-separated HMAC sentinel binds the independent store to its
+// high-entropy key. A wrong/rotated key must not return a false clear result.
+export function suppressionKeyCheck(storeId: string, key: Buffer): string {
+  if (!uuid.test(storeId) || key.length !== 32) throw Error("Suppression configuration rejected");
+  return createHmac("sha256", key).update("mathfuel-suppression-key-check-v1\0" + storeId).digest("hex");
+}
 export interface WritableSuppressionFence extends ConsentSuppressionFence {
   suppressCore(childRef: string): Promise<boolean>;
 }
@@ -17,9 +24,11 @@ export class MysqlIndependentSuppressionFence implements WritableSuppressionFenc
   private readonly pool: Pool;
   private readonly storeId: string;
   private readonly digestKey: Buffer;
+  private readonly keyCheck: string;
   constructor(pool: Pool, expectedStoreId: string, digestKey: Buffer) {
     if (!uuid.test(expectedStoreId) || digestKey.length !== 32) throw Error("Suppression configuration rejected");
     this.pool=pool; this.storeId=expectedStoreId; this.digestKey=Buffer.from(digestKey);
+    this.keyCheck=suppressionKeyCheck(this.storeId,this.digestKey);
   }
   private digest(childRef: string) {
     if (!uuid.test(childRef)) throw Error("Invalid suppression reference");
@@ -31,8 +40,8 @@ export class MysqlIndependentSuppressionFence implements WritableSuppressionFenc
       // A missing singleton, wrong instance, stale connection, DB outage,
       // or malformed value cannot be interpreted as a clear subject.
       const [rows]=await this.pool.execute<Row[]>(
-        "SELECT i.storeId, (SELECT COUNT(*) FROM consentCoreSuppression WHERE subjectDigest=?) AS n FROM consentSuppressionIdentity i WHERE i.singleton=1",
-        [digest]);
+        "SELECT i.storeId, (SELECT COUNT(*) FROM consentCoreSuppression WHERE subjectDigest=?) AS n FROM consentSuppressionIdentity i WHERE i.singleton=1 AND i.storeId=? AND i.keyCheck=?",
+        [digest,this.storeId,this.keyCheck]);
       if(rows.length!==1 || rows[0].storeId!==this.storeId) return "unavailable";
       const n=rows[0].n;
       return n===1 || String(n)==="1" ? "suppressed" : n===0 || String(n)==="0" ? "clear" : "unavailable";
@@ -44,8 +53,8 @@ export class MysqlIndependentSuppressionFence implements WritableSuppressionFenc
       // Only insert permitted; no UPDATE/DELETE, no REPLACE. Duplicate is
       // safe only after a fresh matching-store read confirms the tombstone.
       await this.pool.execute(
-        "INSERT INTO consentCoreSuppression(subjectDigest) SELECT ? FROM consentSuppressionIdentity WHERE singleton=1 AND storeId=?",
-        [digest,this.storeId]);
+        "INSERT INTO consentCoreSuppression(subjectDigest) SELECT ? FROM consentSuppressionIdentity WHERE singleton=1 AND storeId=? AND keyCheck=?",
+        [digest,this.storeId,this.keyCheck]);
     } catch(e) {
       if ((e as {code?:string})?.code!=="ER_DUP_ENTRY") return false;
     }
