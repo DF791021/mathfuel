@@ -61,7 +61,7 @@ export const practiceRouter = router({
       // Verify curriculum before creating any session or recording activity.
       const gradeSkills = await db.getSkillsByGrade(input.gradeLevel);
       const available = new Set(gradeSkills.map(skill => skill.id));
-      const skillIds = input.skillIds?.length ? [...new Set(input.skillIds)] : [...available];
+      const skillIds = input.skillIds?.length ? Array.from(new Set(input.skillIds)) : Array.from(available);
       if (!skillIds.length || skillIds.some(id => !available.has(id)) ||
           !(await db.getProblemsForSession(skillIds, 1, 1)).length) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Practice questions are not available for this selection yet. Try a learning mission instead." });
