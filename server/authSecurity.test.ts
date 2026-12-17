@@ -86,4 +86,21 @@ describe("authentication boundaries around learner and parent accounts", () => {
     await customAuthRouter.createCaller(context).forgotPassword({ email: "parent@example.test" });
     expect(mocks.sendEmail.mock.calls[0][0].html).toContain("https://staging.mathfuel.example/reset-password?token=");
   });
+
+  it("blocks imported real accounts and reset-token paths in the synthetic preview", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feature/mathcool-intelligence-foundation");
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fake@staging.invalid/mathfuel_staging");
+    const existing = { ...account("not-a-real-hash"), email: "outside@fictional.invalid" };
+    rows = [existing];
+    const caller = customAuthRouter.createCaller({ ...context, user: existing });
+    await expect(caller.register({email:existing.email,password:"fictional-password",name:"Fixture",userType:"parent"})).rejects.toMatchObject({code:"FORBIDDEN"});
+    await expect(caller.login({email:existing.email,password:"fictional-password"})).rejects.toMatchObject({code:"FORBIDDEN"});
+    expect(await caller.me()).toBeNull();
+    expect(await caller.verifyResetToken({token:"fixture"})).toEqual({valid:false});
+    await expect(caller.resetPassword({token:"fixture",newPassword:"fictional-password"})).rejects.toMatchObject({code:"FORBIDDEN"});
+    expect(mocks.getDb).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(cookie).not.toHaveBeenCalled();
+  });
 });

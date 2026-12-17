@@ -32,7 +32,7 @@ export async function getDb() {
     try {
       _db = drizzle(createUtcMysqlPool(process.env.DATABASE_URL));
     } catch (error) {
-      console.warn("[Database] Failed to connect:", error);
+      console.warn("[Database] Connection configuration rejected or unavailable");
       _db = null;
     }
   }

@@ -25,3 +25,11 @@ export function accountsAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
     return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && /test|dev|staging/.test(url.pathname);
   } catch { return false; }
 }
+
+// Preview is deliberately synthetic. Do not let a restored/imported real
+// account authenticate even if its password or a prior session is valid.
+export function previewEmailAllowed(email: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.VERCEL_ENV !== "preview" ||
+    (typeof email === "string" && /^[a-z0-9._+-]{1,64}@example\.test$/i.test(email));
+}

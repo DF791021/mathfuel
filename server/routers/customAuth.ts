@@ -1,4 +1,4 @@
-import { accountsAllowed } from "../_core/accountPrivacy.js";
+import { accountsAllowed, previewEmailAllowed } from "../_core/accountPrivacy.js";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { SignJWT } from "jose";
@@ -104,7 +104,7 @@ export const customAuthRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       requireAccountAccess();
-      if (process.env.VERCEL_ENV === "preview" && !input.email.toLowerCase().endsWith("@example.test")) throw new TRPCError({ code: "FORBIDDEN", message: "Preview accounts must use fictional @example.test addresses." });
+      if (!previewEmailAllowed(input.email)) throw new TRPCError({ code: "FORBIDDEN", message: "Preview accounts must use fictional @example.test addresses." });
       const existing = await getUserByEmail(input.email);
       if (existing) {
         // Knowing an OAuth account's email is not proof of ownership. The
@@ -158,8 +158,9 @@ export const customAuthRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       requireAccountAccess();
+      if (!previewEmailAllowed(input.email)) throw new TRPCError({ code: "FORBIDDEN", message: "Preview accounts must be fictional." });
       const user = await getUserByEmail(input.email);
-      if (!user) {
+      if (!user || !previewEmailAllowed(user.email)) {
         throw new Error("Invalid email or password.");
       }
 
@@ -250,7 +251,7 @@ export const customAuthRouter = router({
   verifyResetToken: publicProcedure
     .input(z.object({ token: z.string().min(1) }))
     .query(async ({ input }) => {
-      if (!accountsAllowed()) return { valid: false };
+      if (!accountsAllowed() || process.env.VERCEL_ENV === "preview") return { valid: false };
       const dbConn = await db.getDb();
       if (!dbConn) return { valid: false };
 
@@ -280,6 +281,7 @@ export const customAuthRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       requireAccountAccess();
+      if (process.env.VERCEL_ENV === "preview") throw new TRPCError({ code: "FORBIDDEN", message: "Password recovery is disabled in the synthetic preview." });
       const dbConn = await db.getDb();
       if (!dbConn) {
         throw new Error("Service temporarily unavailable. Please try again.");
@@ -326,7 +328,7 @@ export const customAuthRouter = router({
       return { success: true, message: "Password has been reset. You can now log in with your new password." };
     }),
 
-  me: publicProcedure.query((opts) => accountsAllowed() ? publicUser(opts.ctx.user) : null),
+  me: publicProcedure.query((opts) => accountsAllowed() && previewEmailAllowed(opts.ctx.user?.email) ? publicUser(opts.ctx.user) : null),
 
   logout: publicProcedure.mutation(({ ctx }) => {
     const cookieOptions = getSessionCookieOptions(ctx.req);

@@ -1,4 +1,4 @@
-import { accountsAllowed } from "./accountPrivacy.js";
+import { accountsAllowed, previewEmailAllowed } from "./accountPrivacy.js";
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema.js";
 import { sdk } from "./sdk.js";
@@ -15,7 +15,10 @@ export async function createContext(
   let user: User | null = null;
 
   try {
-    if (accountsAllowed()) user = await sdk.authenticateRequest(opts.req);
+    if (accountsAllowed()) {
+      user = await sdk.authenticateRequest(opts.req);
+      if (user && !previewEmailAllowed(user.email)) user = null;
+    }
   } catch (error) {
     // Authentication is optional for public procedures.
     user = null;

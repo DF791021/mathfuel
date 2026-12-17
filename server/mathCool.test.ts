@@ -163,7 +163,7 @@ it("resumes a saved mission before choosing a challenge from readiness", () => {
   expect(chooseMission(overview)?.mission).toBe(first);
 });
 it("uses the reviewed lesson hint without calling a model on preview", async () => {
-  const caller = aiTutorRouter.createCaller({ user: { id: 1 } } as any);
+  const caller = aiTutorRouter.createCaller({ user: { id: 1, email: "learner@example.test" } } as any);
   const result = await caller.getAIHint({
     problemId: 1,
     hintsUsed: 0,
@@ -185,7 +185,7 @@ it.each(["preview"])(
   async (environment) => {
     vi.stubEnv("VERCEL_ENV", environment);
     vi.stubEnv("MATHCOOL_RELEASE", "1");
-    const caller = aiTutorRouter.createCaller({ user: { id: 1 } } as any);
+    const caller = aiTutorRouter.createCaller({ user: { id: 1, email: "learner@example.test" } } as any);
     expect(await caller.getAIHint({ problemId: 1, hintsUsed: 0, previousHints: [] }))
       .toEqual({ hint: "Count on.", isAI: false });
     expect((await caller.getAIExplanation({ problemId: 1, studentAnswer: "10", isCorrect: true })).isAI).toBe(false);
@@ -198,7 +198,7 @@ it.each(["preview"])(
 it.each(["production", "development"])("denies learner tutor endpoints in %s even with the release flag", async environment => {
   vi.stubEnv("VERCEL_ENV", environment);
   vi.stubEnv("MATHCOOL_RELEASE", "1");
-  const caller = aiTutorRouter.createCaller({ user: { id: 1 } } as any);
+  const caller = aiTutorRouter.createCaller({ user: { id: 1, email: "learner@example.test" } } as any);
   await expect(caller.getAIHint({ problemId: 1, hintsUsed: 0, previousHints: [] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   expect(invokeLLM).not.toHaveBeenCalled();
 });

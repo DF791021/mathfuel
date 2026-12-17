@@ -1,9 +1,12 @@
 import { createPool, type PoolConnection } from "mysql2";
+import { requiresMysqlIdentity, verifiedMysqlOptions } from "./mysqlIdentity.js";
 
 /** Drizzle serializes TIMESTAMP dates as UTC strings, so every server session
  * must also use UTC. The driver's timezone option alone cannot ensure that. */
-export function createUtcMysqlPool(connectionString: string) {
-  const pool = createPool({ uri: connectionString, timezone: "Z" });
+export function createUtcMysqlPool(connectionString: string, env: NodeJS.ProcessEnv = process.env) {
+  const pool = createPool(requiresMysqlIdentity(env)
+    ? verifiedMysqlOptions(connectionString, env)
+    : { uri: connectionString, timezone: "Z" });
   const acquire = pool.getConnection.bind(pool);
   const initialized = new WeakSet<PoolConnection>();
 
