@@ -639,7 +639,12 @@ export async function getInviteCodeByCode(code: string) {
 export async function redeemParentInviteAtomically(parentId: number, code: string, relationship: string) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  return db.transaction(async tx => {
+  // Distinct families must not contend on empty range/gap locks in the
+  // relationship table. The parent and learner primary-key locks remain the
+  // serialization boundary for rate limits, code consumption and revocation.
+  // Retry only an explicitly reported InnoDB deadlock (transaction aborted),
+  // never a timeout, failed connection, or ambiguous commit result.
+  const redeem = () => db.transaction(async tx => {
     // One lock per authenticated parent serializes requests across instances.
     const [parent] = await tx.select({ id: users.id, userType: users.userType }).from(users)
       .where(eq(users.id, parentId)).for("update");
@@ -670,7 +675,25 @@ export async function redeemParentInviteAtomically(parentId: number, code: strin
     await tx.insert(parentStudentLinks).values({ parentId, studentId: student.id, relationship });
     await tx.update(inviteCodes).set({ usedBy: parentId, usedAt: new Date() }).where(eq(inviteCodes.id, invite.id));
     return { status: "linked" as const, studentId: student.id, studentName: student.name ?? "Student" };
-  });
+  }, { isolationLevel: "read committed" });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await redeem();
+    } catch (error) {
+      let cause: unknown = error;
+      let deadlock = false;
+      for (let depth = 0; depth < 6 && cause && typeof cause === "object"; depth++) {
+        const detail = cause as { code?: unknown; errno?: unknown; cause?: unknown };
+        if (detail.code === "ER_LOCK_DEADLOCK" || detail.errno === 1213) {
+          deadlock = true;
+          break;
+        }
+        cause = detail.cause;
+      }
+      if (!deadlock || attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 20 + Math.floor(Math.random() * 20)));
+    }
+  }
 }
 
 export async function getStudentInviteCodes(studentId: number) {

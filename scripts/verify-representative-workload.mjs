@@ -20,8 +20,11 @@ async function timed(name, fn) {
   } catch (error) {
     // Only the fixed operation label and a safe code; never emit SQL, secrets or payloads.
     const code = String(error?.code||error?.name||"UNKNOWN").replace(/[^A-Za-z0-9_]/g,"").slice(0,50);
-    const cause = String(error?.cause?.code||error?.cause?.name||"").replace(/[^A-Za-z0-9_]/g,"").slice(0,50);
-    throw new Error(name+":"+code+(cause?":"+cause:""),{cause:error});
+    const chain = [];
+    for (let e=error?.cause, depth=0; e&&depth<5; e=e.cause, depth++) {
+      chain.push(String(e.code||e.name||"UNKNOWN").replace(/[^A-Za-z0-9_]/g,"").slice(0,50));
+    }
+    throw new Error([name,code,...chain].join(":"),{cause:error});
   }
 }
 async function rejected(promise,code){ await assert.rejects(promise,e=>e?.code===code); }
