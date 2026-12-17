@@ -135,7 +135,7 @@ The write harness cleaned up its two exact fictional fixture accounts and their 
 
 ### Repeat the database checks
 
-Apply the six reviewed migrations using the journaled migration workflow in the [local setup guide](mysql-excel-lab.md). With that guide's explicitly named local test database configuration loaded, run:
+Apply the seven reviewed migrations using the journaled migration workflow in the [local setup guide](mysql-excel-lab.md). With that guide's explicitly named local test database configuration loaded, run:
 
 ```sh
 npm run test:mysql:shop

@@ -15,7 +15,7 @@ Status: **candidate only**. Do not merge or promote based on an available previe
 - Hosted account checks are separate from CI. Configure dedicated, disposable
   MySQL credentials only for Preview / feature/mathcool-intelligence-foundation;
   use a unique JWT_SECRET (32+ random characters), VITE_APP_ID, and exact
-  PUBLIC_APP_URL. Apply the reviewed six Drizzle migrations to that isolated
+  PUBLIC_APP_URL. Apply the reviewed seven Drizzle migrations to that isolated
   database only. Do not copy unverified credentials or learner data. Test
   fictional student/parent sessions, mission persistence, shop transactions and
   unauthorized access; verify refresh and logout. No real Stripe charges or email.

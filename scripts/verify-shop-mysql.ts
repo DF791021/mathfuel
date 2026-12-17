@@ -201,11 +201,11 @@ try {
   assert.equal(tables.length, 5, "Apply the current Drizzle migrations before shop verification.");
   assert(tables.every(table => table.engine === "InnoDB"));
   const expectedMigrations = readMigrationFiles({ migrationsFolder: path.join(root, "drizzle") });
-  assert.equal(expectedMigrations.length, 6, "Expected the reviewed six-entry migration journal.");
+  assert.equal(expectedMigrations.length, 7, "Expected the reviewed seven-entry migration journal.");
   const [migrations] = await control.query<RowDataPacket[]>("SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at");
   assert.deepEqual(migrations.map(row => ({ hash: row.hash, timestamp: Number(row.created_at) })),
     expectedMigrations.map(migration => ({ hash: migration.hash, timestamp: migration.folderMillis })));
-  pass("real MySQL, transactional shop tables and the six reviewed migrations are present", { tables });
+  pass("real MySQL, transactional shop tables and the seven reviewed migrations are present", { tables });
 
   const [{ appRouter }, { createContext }, { getDb }, { COOKIE_NAME }] = await Promise.all([
     import("../server/routers"), import("../server/_core/context"), import("../server/db"), import("../shared/const"),

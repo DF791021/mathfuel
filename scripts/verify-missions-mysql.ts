@@ -164,12 +164,12 @@ try {
   assert.equal(server[0].databaseName, target.databaseName, "Connected database differs from the guarded name.");
   assert(!/mariadb/i.test(`${server[0].version} ${server[0].versionComment}`), "This verification requires MySQL, not MariaDB.");
   report.server = server[0];
-  const [tables] = await control.execute<RowDataPacket[]>("SELECT TABLE_NAME AS name, ENGINE AS engine FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('users','missionRuns','inviteCodes','parentStudentLinks','passwordResetTokens')", [target.databaseName]);
-  assert.equal(tables.length, 5, "Apply the current Drizzle journal before running verification.");
+  const [tables] = await control.execute<RowDataPacket[]>("SELECT TABLE_NAME AS name, ENGINE AS engine FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('users','missionRuns','inviteCodes','parentStudentLinks','passwordResetTokens','googleParentIdentities')", [target.databaseName]);
+  assert.equal(tables.length, 6, "Apply the current Drizzle journal before running verification.");
   assert(tables.every(table => table.engine === "InnoDB"), "All verification tables must use InnoDB transactions.");
   const [migrations] = await control.query<RowDataPacket[]>("SELECT id, hash, created_at FROM __drizzle_migrations ORDER BY created_at");
   const expectedMigrations = readMigrationFiles({ migrationsFolder: path.join(root, "drizzle") });
-  assert.equal(expectedMigrations.length, 6, "This verification expects the reviewed six-migration source journal.");
+  assert.equal(expectedMigrations.length, 7, "This verification expects the reviewed seven-migration source journal.");
   assert.deepEqual(migrations.map(row => ({ hash: row.hash, timestamp: Number(row.created_at) })),
     expectedMigrations.map(migration => ({ hash: migration.hash, timestamp: migration.folderMillis })),
     "The database migration hashes/timestamps do not match the reviewed source journal.");
