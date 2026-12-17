@@ -13,9 +13,16 @@ let pool, phase="preflight";
 const startTime=performance.now();
 async function timed(name, fn) {
   const begin=performance.now();
-  const result=await fn();
-  const a=durations.get(name)||[];a.push(performance.now()-begin);durations.set(name,a);
-  return result;
+  try {
+    const result=await fn();
+    const a=durations.get(name)||[];a.push(performance.now()-begin);durations.set(name,a);
+    return result;
+  } catch (error) {
+    // Only the fixed operation label and a safe code; never emit SQL, secrets or payloads.
+    const code = String(error?.code||error?.name||"UNKNOWN").replace(/[^A-Za-z0-9_]/g,"").slice(0,50);
+    const cause = String(error?.cause?.code||error?.cause?.name||"").replace(/[^A-Za-z0-9_]/g,"").slice(0,50);
+    throw new Error(name+":"+code+(cause?":"+cause:""),{cause:error});
+  }
 }
 async function rejected(promise,code){ await assert.rejects(promise,e=>e?.code===code); }
 function stats(values) {
@@ -38,7 +45,10 @@ try {
     const email="workload-"+run+"-"+i+"-"+type+"@example.test", password=randomBytes(24).toString("base64url");
     emails.push(email);
     let cookie="";
-    const res={cookie(name,value){cookie=name+"="+value;},clearCookie(){}};
+    const headers=new Map();
+    const res={cookie(name,value){cookie=name+"="+value;},clearCookie(){},
+      setHeader(name,value){headers.set(name.toLowerCase(),value);}};
+
     const publicCaller=appRouter.createCaller({req:req(),res,user:null});
     const registered=await timed("auth.register",()=>publicCaller.auth.register({email,password,name:"Fictional workload "+i,userType:type,...(type==="student"?{gradeLevel:grade}:{})}));
     ids.push(registered.user.id);
@@ -47,7 +57,7 @@ try {
     assert(cookie.startsWith(COOKIE_NAME+"="));
     const context=await createContext({req:req(cookie),res,info:{}});
     assert.equal(context.user?.id,registered.user.id);
-    return {id:registered.user.id,caller:appRouter.createCaller(context)};
+    return {id:registered.user.id,caller:appRouter.createCaller(context),headers};
   }
   const skills=new Map();
   for(const gradeLevel of [2,3,4,5]){
@@ -81,6 +91,7 @@ try {
       assert(details.sessions.some(row=>row.id===sessionId&&row.correctAnswers===10));
     }
     let shop=await timed("shop.start",()=>learner.caller.shop.start({requestId:randomUUID(),variant:"blue",unitPriceCents:1000}));
+    assert.equal(learner.headers.get("cache-control"),"private, no-store");
     shopIds.push(shop.round.id);
     for(let v=0;v<10;v++){
       const action={roundId:shop.round.id,expectedRevision:shop.round.revision,actionId:randomUUID()};
@@ -106,7 +117,7 @@ try {
   // Each wave waits for every worker, even on an error. No unbounded fanout.
   for(let i=0;i<familyCount;i+=concurrency){
     const work=await Promise.allSettled(Array.from({length:Math.min(concurrency,familyCount-i)},(_,j)=>family(i+j)));
-    assert(work.every(x=>x.status==="fulfilled"),"Mixed-workload wave failed: "+work.filter(x=>x.status==="rejected").map(x=>x.reason?.code||x.reason?.name||"error").join(","));
+    assert(work.every(x=>x.status==="fulfilled"),"Mixed-workload wave failed: "+work.filter(x=>x.status==="rejected").map(x=>x.reason?.cause?x.reason.message:x.reason?.code||x.reason?.name||"error").join(","));
   }
   const elapsed=performance.now()-familyStart;
   phase="independent SQL reconciliation";
