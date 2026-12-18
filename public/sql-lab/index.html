@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="description" content="Teach MathCool with real SQL, one rover experiment at a time.">
+ <meta name="referrer" content="no-referrer">
+ <title>MathFuel · Teach MathCool | Guest SQL Lab</title>
+ <link rel="stylesheet" href="/sql-lab/styles.css">
+ <script src="/sql-lab/app.js" type="module"></script>
+</head>
+<body>
+ <header><div class="shell header"><a href="/sql-lab/" class="brand">Math<span>Fuel</span><small>SQL LAB</small></a><span class="guest">Guest lab · No account</span></div></header>
+ <main class="shell">
+  <section class="hero">
+    <div><p class="kicker">TEACH MATHCOOL</p><h1>One rover.<br>Many ideas.</h1><p class="intro">You're the teacher. Make a prediction, run the rover, then open its secret SQL door to see what the evidence tells MathCool.</p></div>
+    <div class="robot" aria-hidden="true"><div class="antenna"></div><div class="robot-head"><i></i><i></i><span></span></div><div class="robot-body"><b>SQL</b><em></em><em></em></div><div class="robot-wheels"><i></i><i></i></div></div>
+  </section>
+  <section class="panel" aria-labelledby="experiment-title">
+    <div class="section-head"><div><p class="kicker">OBSERVATORY</p><h2 id="experiment-title">Build your experiment</h2></div><div id="run-count" class="count">0 / 18 runs</div></div>
+    <div class="controls">
+      <label for="stride">Hop size <select id="stride"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <label for="hops">Number of hops <select id="hops"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label for="guess">Predict the landing <select id="guess"><option value="">Choose a number</option></select></label>
+    </div>
+    <div class="track" id="track" aria-hidden="true"></div>
+    <div class="actions"><button id="launch" class="primary" disabled>Run the rover</button><button id="reset" class="secondary">Reset lab</button></div>
+    <p id="feedback" class="feedback" role="status" aria-live="polite">Where will the rover land? Choose your prediction first.</p>
+    <div class="notes"><h3>Your observation notebook</h3><p id="empty-notes">No evidence yet. Run your rover to collect the first row.</p><div class="table-wrap" id="notes-table" hidden><table><caption class="sr-only">Temporary observations</caption><thead><tr><th scope="col">Run</th><th scope="col">Hop size</th><th scope="col">Hops</th><th scope="col">Landing</th></tr></thead><tbody id="notes-body"></tbody></table></div></div>
+  </section>
+  <section class="panel secret" aria-labelledby="door-title">
+    <div class="section-head"><div><p class="kicker">BEHIND THE SCREEN</p><h2 id="door-title">The secret SQL door</h2></div><div class="key" aria-hidden="true">⚿</div></div>
+    <p>Collect at least one correct observation to unlock the engine room.</p>
+    <button id="door" class="primary" disabled aria-expanded="false" aria-controls="engine-room">Open secret door</button>
+    <div id="engine-room" hidden>
+      <p class="explain">SQL asks a question about rows in a database. Try hiding some evidence. Does MathCool still make the same prediction?</p>
+      <fieldset><legend>Choose which rows MathCool can see</legend>
+        <div class="query-choices"><label><input type="radio" name="query" value="all" checked> All runs</label><label><input type="radio" name="query" value="first"> First run only</label><label><input type="radio" name="query" value="latest"> Last run only</label></div>
+      </fieldset>
+      <div class="controls challenge"><label for="target-stride">New test · hop size<select id="target-stride"><option>1</option><option>2</option><option selected>3</option></select></label><label for="target-hops">New test · hops<select id="target-hops"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
+      <button id="query" class="primary">Run SELECT</button>
+      <p id="query-status" class="feedback" role="status" aria-live="polite"></p>
+      <div id="receipt" hidden>
+        <div class="sql-panel"><div class="sql-head"><span id="engine-name"></span><span>READ-ONLY QUERY</span></div><pre id="sql"></pre></div>
+        <div class="table-wrap"><table><caption>Actual returned database rows</caption><thead><tr><th scope="col">id</th><th scope="col">stride</th><th scope="col">hops</th><th scope="col">landing</th></tr></thead><tbody id="results-body"></tbody></table></div>
+        <h3>MathCool's rule candidates</h3><ul id="predictions"></ul><p id="next-test"></p>
+        <details><summary>How did the data get there?</summary><p>A fresh temporary database is created for every request. Observations are inserted as numbers, then the selected query runs. It closes immediately afterward.</p><pre id="create"></pre><pre id="insert"></pre><pre id="bindings"></pre></details>
+      </div>
+    </div>
+  </section>
+  <section class="panel guide" aria-labelledby="guide-title"><h2 id="guide-title">Ask MathCool</h2><p id="guide-message" role="status" aria-live="polite">You are the teacher! Show me a run. Then we can test my rule.</p><div class="actions" aria-label="Curated guidance"><button class="secondary" data-guide="next">What can I try?</button><button class="secondary" data-guide="hint">Give me a hint</button><button class="secondary" data-guide="why">Why does it work?</button></div></section>
+  <footer>Observations disappear when you reload or reset. No account, saved learning history, or external AI is used. <span>MathFuel · DBB Capital Ventures LLC</span></footer>
+ </main>
+</body>
+</html>

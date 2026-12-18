@@ -1,0 +1,35 @@
+name: Guest SQL Lab candidate checks
+on:
+  push:
+    branches: ["release-candidate/guest-sql-lab-20261218"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Verify closed production build, preview build, explicit production build
+        run: |
+          VERCEL_ENV=production MATHCOOL_RELEASE=1 npm run build
+          test ! -e dist/sql-lab/index.html
+          VERCEL_ENV=preview npm run build
+          test -f dist/sql-lab/index.html
+          VERCEL_ENV=production MATHCOOL_GUEST_SQL_RELEASE=1 npm run build
+          test -f dist/sql-lab/index.html
+      - name: Install isolated pinned browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mathfuel-browser" --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/mathfuel-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Desktop and mobile guest-only browser acceptance
+        run: |
+          PLAYWRIGHT_ENTRY="$RUNNER_TEMP/mathfuel-browser/node_modules/playwright/index.mjs" node tests/browser.mjs
