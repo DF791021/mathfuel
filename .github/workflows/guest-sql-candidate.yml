@@ -24,8 +24,10 @@ jobs:
           test ! -e dist/sql-lab/index.html
           VERCEL_ENV=preview npm run build
           test -f dist/sql-lab/index.html
+          grep -qx 'export const previewGateway = true;' dist/sql-lab/deployment.js
           VERCEL_ENV=production MATHCOOL_GUEST_SQL_RELEASE=1 npm run build
           test -f dist/sql-lab/index.html
+          grep -qx 'export const previewGateway = false;' dist/sql-lab/deployment.js
       - name: Install isolated pinned browser test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/mathfuel-browser" --no-package-lock --no-audit --no-fund playwright@1.56.1

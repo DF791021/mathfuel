@@ -45,6 +45,7 @@ test('UI serves only same-origin local resources, CSP blocks third-party, no pro
  assert.equal(r.status,200);assert.match(r.headers.get('content-security-policy'),/default-src 'none'/);assert.match(r.headers.get('content-security-policy'),/connect-src 'self'/);assert.equal(r.headers.get('set-cookie'),null);
  assert.doesNotMatch(html,/https?:\/\/|<form|type="(?:email|password)"|<textarea/i);
  const js=await (await fetch(base+'/sql-lab/app.js')).text();
- assert.match(js,/credentials:'omit'/);assert.doesNotMatch(js,/localStorage\.|sessionStorage\.|document\.cookie|https?:\/\//);
+ assert.match(js,/credentials:previewGateway\?'same-origin':'omit'/);
+ const deployment=await(await fetch(base+'/sql-lab/deployment.js')).text();assert.match(deployment,/previewGateway = false/);assert.doesNotMatch(js,/localStorage\.|sessionStorage\.|document\.cookie|https?:\/\//);
  assert.equal((await fetch(base+'/sql-lab/styles.css')).status,200);
 }));

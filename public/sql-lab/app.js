@@ -1,3 +1,4 @@
+import { previewGateway } from './deployment.js';
 // Session only: no localStorage, sessionStorage, cookies, user IDs or analytics.
 // Numeric experiment evidence is sent to the same-origin isolated endpoint.
 const $=id=>document.getElementById(id);
@@ -52,7 +53,7 @@ async function query(){
  $('query').disabled=true;text('query-status','Running SQL on a fresh temporary database…');
  const input={examples:notes.map(n=>({...n})),challenge:{stride:number('target-stride'),hops:number('target-hops')},select:select()};
  try{
-  const response=await fetch('/api/guest-sql/predict',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify(input),signal:request.signal,mode:'same-origin',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+  const response=await fetch('/api/guest-sql/predict',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify(input),signal:request.signal,mode:'same-origin',credentials:previewGateway?'same-origin':'omit',cache:'no-store',referrerPolicy:'no-referrer'});
   if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error();
   const result=await response.json();
   if(version!==generation)return;

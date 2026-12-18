@@ -7,7 +7,8 @@ import {guestEnabled} from './lib/policy.mjs';
 const files={
   '/sql-lab/':['index.html','text/html; charset=utf-8'],
   '/sql-lab/app.js':['app.js','text/javascript; charset=utf-8'],
-  '/sql-lab/styles.css':['styles.css','text/css; charset=utf-8']
+  '/sql-lab/styles.css':['styles.css','text/css; charset=utf-8'],
+  '/sql-lab/deployment.js':['deployment.js','text/javascript; charset=utf-8']
 };
 export const csp="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
 export function createLabServer(env=process.env){
